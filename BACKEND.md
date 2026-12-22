@@ -1,0 +1,40 @@
+# FastPay backend contract
+
+## Admin-controlled platform settings
+Stored in `platform_settings` (single row, admin/owner only). Nothing is compulsory:
+instant payout is an option the admin enables, never forced on merchants.
+
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| payout_mode | manual \| scheduled \| instant | scheduled | How payouts are released |
+| settlement_schedule | same_day \| t_plus_1 \| t_plus_2 \| weekly | t_plus_1 | When collected funds become payable |
+| instant_payout_enabled | boolean | false | Offer instant payout as a merchant option |
+| instant_payout_fee_pct | decimal | 0.5 | Extra % charged only if merchant picks instant |
+| payin_commission_pct | decimal | 1.5 | % charged on every successful collection |
+| payout_commission_pct | decimal | 0.5 | % charged on every payout |
+| payout_flat_fee | decimal (GHS) | 2.00 | Flat fee added per payout |
+| min_payout | decimal (GHS) | 10 | Minimum payout amount |
+| auto_approve_limit | decimal (GHS) | 5000 | Payouts at/below this auto-approve; above needs admin |
+
+Per-merchant overrides live in `merchant_settings` (same fields, nullable — null = platform default).
+
+## Fee maths (server-side, always)
+- payin_fee = round(amount * payin_commission_pct / 100, 2)
+- payout_fee = round(amount * payout_commission_pct / 100, 2) + payout_flat_fee
+- instant_fee = round(amount * instant_payout_fee_pct / 100, 2), only when merchant chooses instant
+- Merchant net = amount - fee. Fees post to the double-entry ledger as platform revenue.
+
+## API
+- GET  /v1/admin/settings            (admin)  -> platform settings
+- PUT  /v1/admin/settings            (admin)  -> update, audit-logged
+- PUT  /v1/admin/merchants/:id/settings (admin) -> per-merchant override
+- POST /v1/payouts {amount, destination, speed: "standard"|"instant"}
+  - speed=instant rejected unless instant_payout_enabled
+  - payout_mode=manual -> status pending_approval; scheduled -> queued for settlement run;
+    instant -> sent immediately. Amount > auto_approve_limit -> pending_approval.
+- POST /v1/admin/payouts/:id/approve | /reject (admin)
+
+## Rules
+- Settings changes apply to new transactions only, never retroactively.
+- Every settings change writes an audit log row (who, old, new, when).
+- Merchant dashboard shows the fees that apply to them before they confirm a payout.
