@@ -392,8 +392,8 @@ overview:()=>`<h2 style="margin:0">Good morning, Cybs Tech </h2><p class="lead">
 <div class="panel"><h3>Get set up</h3>
 <div class="check"><span></span><div><b>Account created</b><p>Welcome to FastPay</p></div></div>
 <div class="check"><span></span><div><b>Test payment received</b><p>GH₵ 450.00 via MTN MoMo</p></div></div>
-<div class="check"><span>⏳</span><div><b>Business verification (KYC)</b><p>Upload certificate + Ghana Card</p></div><button class="btn sm" style="margin-left:auto" onclick="dash('settings')">Finish</button></div>
-<div class="check" style="border:0"><span>○</span><div><b>Add settlement account</b><p>MoMo wallet or bank</p></div></div></div></div>
+<div class="check"><span class="statdot pend"></span><div><b>Business verification (KYC)</b><p>Upload certificate + Ghana Card</p></div><button class="btn sm" style="margin-left:auto" onclick="dash('settings')">Finish</button></div>
+<div class="check" style="border:0"><span class="statdot"></span><div><b>Add settlement account</b><p>MoMo wallet or bank</p></div></div></div></div>
 <div class="panel"><div style="display:flex;justify-content:space-between"><h3>Recent transactions</h3><button style="color:var(--p);font-weight:800" onclick="dash('transactions')">View all →</button></div>
 <div style="overflow:auto"><table><tr><th>Reference</th><th>Customer</th><th>Channel</th><th>Amount</th><th>Status</th><th></th></tr>${txRows(TX.slice(0,5))}</table></div></div>`,
 transactions:()=>`<h2 style="margin:0">Transactions</h2><p class="lead">Every payment, searchable and exportable.</p>
@@ -447,8 +447,8 @@ settings:()=>`<h2 style="margin:0">Settings</h2><p class="lead">Business profile
 <label>Settlement MoMo</label><input class="inp" value="053 958 6356"><button class="btn sm" style="margin-top:16px" onclick="toast('Settings saved ')">Save changes</button></div>
 <div class="panel" style="margin-top:0"><h3>Compliance / KYC</h3>
 <div class="check"><span></span><div><b>Ghana Card verified</b><p>Director identity confirmed</p></div></div>
-<div class="check"><span>⏳</span><div><b>Business certificate</b><p>Under review — usually 1 business day</p></div></div>
-<div class="check" style="border:0"><span>○</span><div><b>Proof of address</b><p>Tenancy agreement or utility bill</p></div><button class="btn ghost sm" style="margin-left:auto" onclick="toast('Document upload opened ')">Upload</button></div></div></div>
+<div class="check"><span class="statdot pend"></span><div><b>Business certificate</b><p>Under review — usually 1 business day</p></div></div>
+<div class="check" style="border:0"><span class="statdot"></span><div><b>Proof of address</b><p>Tenancy agreement or utility bill</p></div><button class="btn ghost sm" style="margin-left:auto" onclick="toast('Document upload opened ')">Upload</button></div></div></div>
 <div class="grid2" style="margin-top:0"><div class="panel"><h3>Team & roles</h3>
 <p style="line-height:2.1"><b>Chuks Ottih</b> <span class="badge info">Owner</span><br><b>Emmanuel Asiedu</b> <span class="badge pend">Admin</span><br><b>Gabriel Tug-Uu</b> <span class="badge ok">Finance</span></p>
 <button class="btn ghost sm" style="margin-top:10px" onclick="toast('Invite sent ')">+ Invite teammate</button></div>
@@ -702,4 +702,4 @@ footer h4{color:#fff;margin:0 0 16px}footer li{margin-bottom:11px}
  });
 })();
 </script>
-</body></html>
+<style>.statdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #d0d5dd;flex:none}.statdot.pend{background:#f79009;border-color:#f79009}</style></body></html>
