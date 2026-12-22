@@ -722,4 +722,18 @@ document.querySelectorAll('.cardviz').forEach(v=>{
     const w=document.createElement('div');w.className='pills';
     v.insertBefore(w,pills[0]);pills.forEach(x=>w.appendChild(x));}});
 </script>
+
+<script>
+// Direct links: #/dashboard  #/admin  #/checkout  #/login  #/signup
+(function(){
+  const routes={'#/dashboard':()=>openDash('overview'),'#/merchant':()=>openDash('overview'),
+    '#/admin':()=>openDash('admin'),'#/owner':()=>openDash('admin'),
+    '#/checkout':()=>show('checkout'),'#/login':()=>show('login'),'#/signup':()=>show('signup'),
+    '#/transactions':()=>openDash('transactions'),'#/payouts':()=>openDash('payouts'),
+    '#/developers':()=>openDash('developers'),'#/settings':()=>openDash('settings')};
+  const go=()=>{const r=routes[location.hash];if(r)r();};
+  window.addEventListener('hashchange',go);
+  if(routes[location.hash])setTimeout(go,60);
+})();
+</script>
 </body></html>
