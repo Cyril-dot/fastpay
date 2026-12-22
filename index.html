@@ -146,7 +146,7 @@ footer{background:#0c0a1d}
 </div>
 <div class="paycard"><div class="float f1"><span style="color:#027a48">●</span> GH₵ 1,250.00 received<small>MTN Mobile Money · just now</small></div>
 <div class="merch"><div class="ava">A</div><div><b>BlueMart Ltd</b><div style="color:var(--mut);font-size:.86rem">Order #FP-8841 · Accra, Ghana</div></div><span class="badge info" style="margin-left:auto">TEST MODE</span></div>
-<div class="amt">GH₵ 450.00</div><div style="color:var(--mut);font-size:.9rem">Checkout hosted by FastPay</div>
+<div class="amt">GH₵ 450.00</div><div style="color:var(--mut);font-size:.9rem">Payment link by FastPay</div>
 <div class="chan" id="heroChan"><button class="on">Mobile Money</button><button>Card</button><button>Bank</button><button>QR</button></div>
 <label>Mobile Money number</label><input class="inp" id="heroPhone" value="024 412 3456">
 <button class="btn" style="width:100%;justify-content:center;margin-top:16px" onclick="heroPay(this)">Pay GH₵ 450.00</button>
@@ -169,7 +169,7 @@ footer{background:#0c0a1d}
 <section id="products"><div class="wrap"><span class="kicker">Products</span>
 <h2>One platform for collections,<br>payouts and reconciliation.</h2>
 <div class="grid3">
-<div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div><h3>Checkout</h3><p>A hosted checkout page tuned for conversion. Mobile Money prompt, card, bank and QR, with no redirects away from your store.</p><div class="cardviz"><span class="cv-pill on">Mobile Money</span><span class="cv-pill">Card</span><span class="cv-pill">Bank</span><div class="cv-bar"><i style="width:72%"></i></div><small>GH₵ 450.00 · prompt sent</small></div></div>
+<div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div><h3>Payment Links</h3><p>A hosted checkout page tuned for conversion. Mobile Money prompt, card, bank and QR, with no redirects away from your store.</p><div class="cardviz"><span class="cv-pill on">Mobile Money</span><span class="cv-pill">Card</span><span class="cv-pill">Bank</span><div class="cv-bar"><i style="width:72%"></i></div><small>GH₵ 450.00 · prompt sent</small></div></div>
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div><h3>Payment Links</h3><p>No website required. Create a link in seconds, share it on WhatsApp or Instagram, and track every payment in your dashboard.</p><div class="cardviz"><code>pay.fastpay.gh/acmeretail</code><div class="cv-bar"><i style="width:88%"></i></div><small>142 payments · GH₵ 38,240 collected</small></div></div>
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6"/></svg></div><h3>Invoices</h3><p>Professional invoices with payment built in, automatic reminders, and a clear record of who has paid and who has not.</p><div class="cardviz"><div class="cv-row"><span>INV-1042 · City Store GH</span><b class="ok-t">Paid</b></div><div class="cv-row"><span>INV-1041 · BlueMart</span><b class="pend-t">Pending</b></div></div></div>
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></div><h3>Payouts</h3><p>Send money to any Mobile Money wallet or bank account in Ghana. Single or bulk, with approval controls for your team.</p><div class="cardviz"><div class="cv-row"><span>MTN MoMo •• 0000</span><b>GH₵ 8,400</b></div><div class="cv-row"><span>GCB Bank •• 8841</span><b>GH₵ 15,000</b></div></div></div>
@@ -388,7 +388,7 @@ overview:()=>`<h2 style="margin:0">Good morning, Acme Retail </h2><p class="lead
 <div class="grid2" style="margin-top:0"><div class="panel"><h3>Quick actions</h3>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px">
 <button class="btn sm" onclick="createLink()"> New payment link</button><button class="btn ghost sm" onclick="dash('payouts')"> Send payout</button>
-<button class="btn ghost sm" onclick="dash('invoices')"> New invoice</button><button class="btn ghost sm" onclick="show('checkout')"> Preview checkout</button></div></div>
+<button class="btn ghost sm" onclick="dash('invoices')"> New invoice</button><button class="btn ghost sm" onclick="show('checkout')"> Preview payment link</button></div></div>
 <div class="panel"><h3>Get set up</h3>
 <div class="check"><span></span><div><b>Account created</b><p>Welcome to FastPay</p></div></div>
 <div class="check"><span></span><div><b>Test payment received</b><p>GH₵ 450.00 via MTN MoMo</p></div></div>
@@ -941,4 +941,105 @@ window.dash=function(view){
     setTimeout(()=>openDash('admin'),150);
 })();
 </script>
+
+<style>
+/* Payment link page */
+#view-pay{background:linear-gradient(180deg,#f4f3ff,#f9fafb 340px);min-height:100vh}
+.paywrap{max-width:480px;margin:0 auto;padding:44px 20px 60px}
+.payhead{text-align:center;margin-bottom:24px}
+.paycard2{background:#fff;border:1px solid #eaecf0;border-radius:20px;padding:30px;box-shadow:0 24px 50px -24px rgba(16,24,40,.25)}
+.paytabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
+.paytabs button{border:1px solid #d0d5dd;background:#fff;border-radius:10px;padding:12px;font:600 .92rem Inter;cursor:pointer}
+.paytabs button.on{border-color:#5b21b6;color:#5b21b6;background:#f4f3ff;box-shadow:0 0 0 3px rgba(124,58,237,.12)}
+.linkstats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+@media(max-width:760px){.linkstats{grid-template-columns:1fr}}
+</style>
+<div class="view" id="view-pay">
+ <div class="paywrap">
+  <div class="payhead">
+    <img src="logo.svg" style="width:46px;height:46px">
+    <h2 style="margin:14px 0 4px;font-size:1.55rem">Acme Retail</h2>
+    <p style="color:#667085;margin:0">pay.fastpay.gh/acmeretail</p>
+  </div>
+  <div class="paycard2">
+    <p style="color:#667085;font-weight:600;margin:0">Amount to pay</p>
+    <div style="font-size:2.5rem;font-weight:800;letter-spacing:-.03em;margin:6px 0 2px">GH₵ 450.00</div>
+    <p style="color:#475467;margin:0">Order #FP-8841 · Fresh produce box</p>
+    <div class="paytabs" id="payTabs">
+      <button class="on" onclick="payTab(this,'momo')">Mobile Money</button>
+      <button onclick="payTab(this,'card')">Card</button>
+      <button onclick="payTab(this,'bank')">Bank</button>
+    </div>
+    <div id="payMomo">
+      <label style="display:grid;gap:7px;margin-bottom:14px">Network
+        <select class="inp"><option>MTN Mobile Money</option><option>Telecel Cash</option><option>AirtelTigo Money</option></select></label>
+      <label style="display:grid;gap:7px">Mobile Money number
+        <input class="inp" value="024 412 3456" inputmode="tel"></label>
+    </div>
+    <div id="payCard" style="display:none">
+      <label style="display:grid;gap:7px;margin-bottom:14px">Card number<input class="inp" value="4242 4242 4242 4242" inputmode="numeric"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label style="display:grid;gap:7px">Expiry<input class="inp" value="12 / 28"></label>
+        <label style="display:grid;gap:7px">CVC<input class="inp" value="123"></label>
+      </div>
+    </div>
+    <div id="payBank" style="display:none">
+      <label style="display:grid;gap:7px;margin-bottom:14px">Bank
+        <select class="inp"><option>GCB Bank</option><option>Stanbic Bank</option><option>Ecobank</option><option>Absa Ghana</option></select></label>
+      <label style="display:grid;gap:7px">Account number<input class="inp" value="1441008841" inputmode="numeric"></label>
+    </div>
+    <button class="btn" style="width:100%;justify-content:center;margin-top:24px;padding:16px" onclick="toast('Payment prompt sent — approve on your phone')">Pay GH₵ 450.00</button>
+    <p style="text-align:center;color:#667085;font-size:.86rem;margin:16px 0 0">Secured by <b>FastPay</b> · Never share your PIN or OTP</p>
+  </div>
+  <p style="text-align:center;color:#98a2b3;font-size:.85rem;margin-top:22px">Powered by FastPay payment links</p>
+ </div>
+</div>
+<script>
+window.payTab=function(btn,kind){
+  document.querySelectorAll('#payTabs button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  ['Momo','Card','Bank'].forEach(x=>document.getElementById('pay'+x).style.display='none');
+  document.getElementById('pay'+kind[0].toUpperCase()+kind.slice(1)).style.display='block';
+};
+// Checkout page removed: every checkout entry now opens the payment link page
+(function(){
+  const cv=document.getElementById('view-checkout');if(cv)cv.remove();
+  const _show=window.show;
+  window.show=function(v){if(v==='checkout')v='pay';_show(v);};
+  if(location.hash==='#/checkout'||location.hash==='#/pay')
+    setTimeout(()=>show('pay'),120);
+})();
+</script>
+
+<script>
+// Payment Links page enrichment
+(function(){
+  const _dash=window.dash;
+  window.dash=function(view){
+    _dash(view);
+    if(view!=='links')return;
+    const host=document.getElementById('dashBody');
+    if(!host||document.getElementById('fpLinkStats'))return;
+    const stats=document.createElement('div');
+    stats.id='fpLinkStats';stats.className='linkstats';
+    stats.innerHTML=`
+      <div class="kpi"><small>Total collected via links</small><b>GH₵ 97,090</b><span class="delta">▲ 24.6% this month</span></div>
+      <div class="kpi"><small>Payments received</small><b>259</b><span class="delta">▲ 38 this week</span></div>
+      <div class="kpi"><small>Active links</small><b>2 of 3</b><small style="color:#667085">1 paused</small></div>`;
+    host.insertBefore(stats,host.children[1]||null);
+    const prev=document.createElement('div');prev.className='panel';prev.style.marginTop='18px';
+    prev.innerHTML=`<h3>Your main payment link</h3>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <code style="background:#f4f3ff;color:#5b21b6;font-weight:700;padding:12px 16px;border-radius:10px">pay.fastpay.gh/acmeretail</code>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn ghost" onclick="toast('Link copied')">Copy link</button>
+          <button class="btn" onclick="show('pay')">Preview payment page</button>
+        </div>
+      </div>
+      <p style="color:#667085;margin:14px 0 0">Share it on WhatsApp, Instagram or print the QR for your shop counter. Customers pay by Mobile Money, card or bank — no website needed.</p>`;
+    host.appendChild(prev);
+  };
+})();
+</script>
+<style>.main .btn{align-self:flex-start}</style>
 </body></html>
