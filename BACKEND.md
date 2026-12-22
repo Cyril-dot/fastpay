@@ -38,3 +38,19 @@ Per-merchant overrides live in `merchant_settings` (same fields, nullable — nu
 - Settings changes apply to new transactions only, never retroactively.
 - Every settings change writes an audit log row (who, old, new, when).
 - Merchant dashboard shows the fees that apply to them before they confirm a payout.
+
+## Live API (in this repo, Vercel functions)
+- GET  /api/settings            platform settings (payout mode, commissions)
+- PUT  /api/settings            admin only, header x-admin-key = ADMIN_KEY
+- POST /api/payments            {amount, phone, network} -> MoMo prompt, fee + net
+- POST /api/payouts             {amount, phone, network, speed} -> respects admin
+                                payout mode, instant toggle, min payout, auto-approve
+- GET  /api/payouts             payout list
+- POST /api/webhook             provider callback, HMAC x-signature = WEBHOOK_SECRET
+
+## Env vars to set on Vercel (keys only)
+ADMIN_KEY
+WEBHOOK_SECRET
+PROVIDER_API_KEY
+PROVIDER_SECRET
+DATABASE_URL

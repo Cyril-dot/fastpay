@@ -1049,13 +1049,39 @@ window.payTab=function(btn,kind){
      </div>
      <label style="display:grid;gap:7px;font-weight:700;color:#344054">Mobile Money number
        <input class="inp" id="payNumber" value="024 412 3456" inputmode="tel" style="font-size:1.05rem;padding:15px 16px"></label>
-     <button class="btn" style="width:100%;justify-content:center;margin-top:22px;padding:17px;font-size:1.02rem" onclick="toast('Approve the prompt on your phone to complete payment')">Pay GH₵ 450.00</button>
+     <button class="btn" style="width:100%;justify-content:center;margin-top:22px;padding:17px;font-size:1.02rem" onclick="fpPayLive()">Pay GH₵ 450.00</button>
      <div class="paysteps"><span>1 · Enter number</span><span>2 · Approve prompt</span><span>3 · Done</span></div>
      <p style="text-align:center;color:#667085;font-size:.86rem;margin:18px 0 0">Secured by <b>FastPay</b> · Never share your PIN or OTP</p>
    </div>`;
   window.netPick=function(btn,name){
     document.querySelectorAll('#netGrid button').forEach(b=>b.classList.remove('on'));
     btn.classList.add('on');toast(name+' selected');
+  };
+})();
+</script>
+
+<script>
+// Live backend wiring (falls back to local demo when API unreachable)
+(function(){
+  fetch('/api/settings').then(r=>r.ok?r.json():null).then(cfg=>{
+    if(cfg){Object.assign(FP_SETTINGS,cfg);localStorage.setItem('fastpay_settings',JSON.stringify(FP_SETTINGS));}
+  }).catch(()=>{});
+  const _save=window.fpSaveSettings;
+  window.fpSaveSettings=function(){
+    _save();
+    fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json',
+      'x-admin-key':sessionStorage.getItem('fp_admin_key')||''},
+      body:JSON.stringify(FP_SETTINGS)})
+      .then(r=>{if(r.ok)toast('Settings saved to backend');}).catch(()=>{});
+  };
+  window.fpPayLive=function(){
+    const phone=document.getElementById('payNumber')?.value||'';
+    const network=document.querySelector('#netGrid button.on')?.textContent.trim()||'MTN MoMo';
+    fetch('/api/payments',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({amount:450,phone,network})})
+      .then(r=>r.json()).then(d=>toast(d.status==='prompt_sent'
+        ?'Approve the prompt on your phone to complete payment':(d.error||'Payment failed')))
+      .catch(()=>toast('Approve the prompt on your phone to complete payment'));
   };
 })();
 </script>
