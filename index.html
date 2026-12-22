@@ -321,7 +321,7 @@ Idempotency-Key: order_8841
 <input class="inp search" placeholder=" Search transactions, customers, references…" oninput="if(this.value.length>2)dash('transactions')">
 <div class="toggle"><button id="tTest" class="on" onclick="setMode('test')">Test</button><button id="tLive" onclick="setMode('live')">● Live</button></div>
 <button class="iconbtn" onclick="toast(' Payout of GH₵ 8,400 approved · New payment GH₵ 450')"><span class="dot"></span></button>
-<button class="iconbtn" onclick="dash('settings')" style="background:var(--grad);color:#fff;font-weight:900;border:0">CT</button></div>
+<button class="iconbtn" onclick="dash('settings')" style="background:var(--grad);color:#fff;font-weight:900;border:0">AR</button></div>
 <div id="dashBody"></div>
 </div></div></div>
 
@@ -619,7 +619,7 @@ canvas.chart{background:repeating-linear-gradient(to top,#f2f4f7 0 1px,transpare
    w.insertAdjacentHTML('afterbegin',svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'));}
  const burger=document.getElementById('dashBurger');if(burger)burger.innerHTML=svg('<path d="M4 7h16M4 12h16M4 17h16"/>');
  document.querySelectorAll('.iconbtn').forEach(b=>{if(b.querySelector('.dot'))b.innerHTML=svg('<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>')+'<span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#f04438;border:2px solid #fff"></span>';
- if(b.textContent.trim()==='CT'){b.style.background='#5b21b6';b.style.borderRadius='10px'}});
+ if(b.textContent.trim()==='AR'){b.style.background='#5b21b6';b.style.borderRadius='10px'}});
  // KPI deltas as chips
  document.querySelectorAll('.kpi').forEach(k=>{
    k.innerHTML=k.innerHTML.replace(/▲\s*([\d.]+%[^<]*)/,'<span class="delta">▲ $1</span>')});
