@@ -328,7 +328,7 @@ Idempotency-Key: order_8841
 <!-- CHECKOUT -->
 <div id="view-checkout" class="view"><div style="min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(700px 400px at 80% 0,#ddd0ff,transparent),radial-gradient(600px 360px at 0 100%,#cfe4ff,transparent),#fbfaff">
 <div class="paycard" style="width:min(460px,100%)">
-<div class="merch"><div class="ava">A</div><div><b>BlueMart Ltd</b><div style="color:var(--mut);font-size:.86rem">pay.fastpay.gh/adepa</div></div><img src="logo.svg" style="width:34px;margin-left:auto;border-radius:10px" alt=""></div>
+<div class="merch"><div class="ava">A</div><div><b>BlueMart Ltd</b><div style="color:var(--mut);font-size:.86rem">pay.fastpay.gh/acmeretail</div></div><img src="logo.svg" style="width:34px;margin-left:auto;border-radius:10px" alt=""></div>
 <div class="amt">GH₵ 450.00</div><div style="color:var(--mut);font-size:.9rem">Order #FP-8841 · Fresh produce box</div>
 <div class="chan" id="coChan"><button class="on" onclick="coTab(this,'momo')"> MoMo</button><button onclick="coTab(this,'card')"> Card</button><button onclick="coTab(this,'bank')"> Bank</button><button onclick="coTab(this,'qr')">QR</button></div>
 <div id="coBody"></div>
@@ -417,7 +417,7 @@ ${[['PO-331','Ama Serwaa','MTN •• 0000','GH₵ 8,400','ok','Completed'],['PO
 </table></div></div>`,
 customers:()=>`<h2 style="margin:0">Customers</h2><p class="lead">Everyone who has paid you, in one place.</p>
 <div class="panel"><div style="overflow:auto"><table><tr><th>Customer</th><th>Contact</th><th>Payments</th><th>Total spent</th><th></th></tr>
-${[['Ama Serwaa','ama@adepa.com','24','GH₵ 18,240'],['Kwame Mensah','kwame@km.com','17','GH₵ 11,650'],['Efua Osei','efua@shophub.gh','9','GH₵ 42,800'],['Yaw Boateng','yaw@mail.com','5','GH₵ 1,920']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><b>${r[3]}</b></td><td><button style="color:var(--p);font-weight:800" onclick="toast('${r[0]} — ${r[2]} payments, ${r[3]} total')">View</button></td></tr>`).join('')}
+${[['Ama Serwaa','ama@example.com','24','GH₵ 18,240'],['Kwame Mensah','kwame@km.com','17','GH₵ 11,650'],['Efua Osei','efua@example.com','9','GH₵ 42,800'],['Yaw Boateng','yaw@mail.com','5','GH₵ 1,920']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><b>${r[3]}</b></td><td><button style="color:var(--p);font-weight:800" onclick="toast('${r[0]} — ${r[2]} payments, ${r[3]} total')">View</button></td></tr>`).join('')}
 </table></div></div>`,
 balances:()=>`<h2 style="margin:0">Balances & Settlements</h2><p class="lead">Same-day settlement, seven days a week.</p>
 <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:20px">
@@ -702,4 +702,24 @@ footer h4{color:#fff;margin:0 0 16px}footer li{margin-bottom:11px}
  });
 })();
 </script>
-<style>.statdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #d0d5dd;flex:none}.statdot.pend{background:#f79009;border-color:#f79009}</style></body></html>
+<style>.statdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #d0d5dd;flex:none}.statdot.pend{background:#f79009;border-color:#f79009}</style>
+<style>
+/* Product cards fix */
+#products .card{display:flex;flex-direction:column;height:100%}
+#products .cardviz{margin-top:auto;padding-top:16px}
+.cardviz .cv-pill{display:inline-flex;width:auto}
+.cardviz{display:block}
+.cardviz .pills{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.ico{width:48px;height:48px;border-radius:14px;background:#f4f3ff;display:grid;place-items:center;color:#5b21b6;margin-bottom:18px}
+.ico svg{width:24px;height:24px}
+#products .card p{color:#475467;line-height:1.65}
+.cardviz .cv-row{padding:3px 0}
+</style>
+<script>
+document.querySelectorAll('.cardviz').forEach(v=>{
+  const pills=v.querySelectorAll(':scope > .cv-pill');
+  if(pills.length&&!v.querySelector('.pills')){
+    const w=document.createElement('div');w.className='pills';
+    v.insertBefore(w,pills[0]);pills.forEach(x=>w.appendChild(x));}});
+</script>
+</body></html>
