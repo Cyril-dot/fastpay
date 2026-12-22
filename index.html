@@ -565,4 +565,64 @@ h1{font-size:clamp(2.7rem,5.6vw,4.3rem);line-height:1.0}
 .methods{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
 @media(max-width:560px){.logotile{height:56px;padding:8px 16px;flex:1 1 42%}.logotile img{height:36px}}
 </style>
+
+<style>
+/* Dashboard professional pass */
+.side{background:#0b1220;padding:22px 14px}
+.side .logo{color:#fff;padding:2px 10px 18px}
+.side .logo img{content:url(logo-dark.svg)}
+.side h5{color:#667085;font-size:.68rem;letter-spacing:.14em;margin:20px 10px 8px}
+.side button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;color:#cbd5e1;font:600 .92rem Inter,sans-serif;padding:10px;border-radius:9px;cursor:pointer}
+.side button svg{width:19px;height:19px;flex:none;opacity:.85}
+.side button:hover{background:#151f33;color:#fff}
+.side button.on{background:#5b21b6;color:#fff;box-shadow:0 10px 22px -10px rgba(124,58,237,.8)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.topbar{display:flex;align-items:center;gap:12px}
+.searchwrap{position:relative;flex:1}.searchwrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#98a2b3}
+.searchwrap input{width:100%;padding-left:40px!important}
+.iconbtn{width:40px;height:40px;display:grid;place-items:center;background:#fff;border:1px solid #eaecf0;border-radius:10px;cursor:pointer;position:relative}
+.iconbtn svg{width:19px;height:19px;color:#475467}
+.avatar{width:40px;height:40px;border-radius:10px;background:#5b21b6;color:#fff;display:grid;place-items:center;font-weight:700}
+.kpi{padding:20px}.kpi small{color:#667085;font-weight:600}.kpi b{display:block;font-size:1.55rem;margin:6px 0 4px;color:#101828}
+.kpi .delta{display:inline-block;background:#ecfdf3;color:#027a48;font-weight:700;font-size:.78rem;padding:2px 8px;border-radius:999px}
+.panel{padding:22px}.panel h3{margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th{text-align:left;color:#667085;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:10px 8px;border-bottom:1px solid #eaecf0}
+td{padding:13px 8px;border-bottom:1px solid #f2f4f7;color:#1d2939}
+tr:last-child td{border-bottom:0}tbody tr:hover{background:#fcfcfd}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:700}
+.pill.ok{background:#ecfdf3;color:#027a48}.pill.pend{background:#fffaeb;color:#b54708}.pill.fail{background:#fef3f2;color:#b42318}
+.btn{border-radius:9px}.btn:active{transform:scale(.98)}
+canvas.chart{background:repeating-linear-gradient(to top,#f2f4f7 0 1px,transparent 1px 52px);border-radius:8px}
+</style>
+<script>
+(function(){
+ const I={Home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+ Transactions:'<path d="M4 7h13M13 3l4 4-4 4"/><path d="M20 17H7M11 13l-4 4 4 4"/>',
+ Customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 15.4c1.6.7 2.6 2.2 3 4.6"/>',
+ 'Payment Links':'<path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+ Invoices:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
+ Payouts:'<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+ 'Balances & Settlements':'<rect x="2" y="6" width="20" height="13" rx="3"/><path d="M16 12.5h.01M2 10h20"/>',
+ Developers:'<path d="m8 8-5 4 5 4M16 8l5 4-5 4"/>',
+ Settings:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>',
+ 'Admin / Owner':'<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+ 'Sign out':'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'};
+ const svg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+ document.querySelectorAll('.side button').forEach(b=>{
+   const t=b.textContent.trim().replace(/^[^\w]+/,'').trim();
+   if(I[t]&&!b.querySelector('svg'))b.innerHTML=svg(I[t])+'<span>'+t+'</span>';});
+ // topbar: search icon + bell
+ const si=document.querySelector('.top input.search');
+ if(si&&!si.parentElement.classList.contains('searchwrap')){
+   const w=document.createElement('div');w.className='searchwrap';
+   si.parentNode.insertBefore(w,si);w.appendChild(si);
+   w.insertAdjacentHTML('afterbegin',svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'));}
+ const burger=document.getElementById('dashBurger');if(burger)burger.innerHTML=svg('<path d="M4 7h16M4 12h16M4 17h16"/>');
+ document.querySelectorAll('.iconbtn').forEach(b=>{if(b.querySelector('.dot'))b.innerHTML=svg('<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>')+'<span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#f04438;border:2px solid #fff"></span>';
+ if(b.textContent.trim()==='CT'){b.style.background='#5b21b6';b.style.borderRadius='10px'}});
+ // KPI deltas as chips
+ document.querySelectorAll('.kpi').forEach(k=>{
+   k.innerHTML=k.innerHTML.replace(/▲\s*([\d.]+%[^<]*)/,'<span class="delta">▲ $1</span>')});
+})();
+</script>
 </body></html>
