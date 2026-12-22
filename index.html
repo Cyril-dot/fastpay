@@ -625,4 +625,38 @@ canvas.chart{background:repeating-linear-gradient(to top,#f2f4f7 0 1px,transpare
    k.innerHTML=k.innerHTML.replace(/▲\s*([\d.]+%[^<]*)/,'<span class="delta">▲ $1</span>')});
 })();
 </script>
+
+<style>
+/* Everything professional pass */
+::selection{background:#ddd6fe}
+.inp,input,select,textarea{border:1px solid #d0d5dd;border-radius:9px;padding:11px 13px;font:500 .95rem Inter,sans-serif;color:#101828;background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+.inp:focus,input:focus,select:focus,textarea:focus{border-color:#7c3aed;box-shadow:0 0 0 4px rgba(124,58,237,.14)}
+label{font-weight:600;color:#344054;font-size:.88rem}
+.btn{font:600 .95rem Inter,sans-serif;border-radius:9px;padding:12px 20px;cursor:pointer;border:1px solid transparent;transition:background .15s,transform .1s}
+.btn:not(.ghost):not(.sm){background:#5b21b6;color:#fff}.btn:not(.ghost):hover{background:#4c1d95}
+.btn.ghost{background:#fff;border-color:#d0d5dd;color:#101828}.btn.ghost:hover{background:#f9fafb}
+.modal,.sheet{background:#fff;border-radius:16px;box-shadow:0 24px 60px -12px rgba(16,24,40,.35);padding:26px}
+.overlay,.backdrop{background:rgba(11,18,32,.55);backdrop-filter:blur(4px)}
+.toast{background:#101828;color:#fff;border-radius:11px;padding:13px 18px;font-weight:600;box-shadow:0 16px 40px -10px rgba(16,24,40,.5)}
+.keyrow{background:#fcfcfd;border:1px solid #eaecf0;border-radius:11px;padding:13px 15px}
+pre{background:#0b1220;color:#d6e4ff;border-radius:12px;padding:18px;overflow:auto;font-size:.86rem;line-height:1.65}
+.tab,.paytab{border:1px solid #d0d5dd;background:#fff;border-radius:10px;padding:11px;font-weight:600;cursor:pointer}
+.tab.on,.paytab.on{border-color:#5b21b6;color:#5b21b6;background:#f4f3ff;box-shadow:0 0 0 3px rgba(124,58,237,.12)}
+footer{background:#0b1220;color:#cbd5e1}footer a{color:#cbd5e1;text-decoration:none}footer a:hover{color:#fff}
+details{border:1px solid #eaecf0;border-radius:12px;padding:16px 18px;background:#fff}
+summary{font-weight:700;cursor:pointer;color:#101828}
+.price-card,.plan{border:1px solid #eaecf0;border-radius:16px;background:#fff}
+.authside .logo em,.authside .logo span{color:#fff!important}
+.chip{border:1px solid #d0d5dd;background:#fff;border-radius:999px;padding:7px 14px;font-weight:600;cursor:pointer}
+.chip.on{background:#101828;color:#fff;border-color:#101828}
+:focus-visible{outline:3px solid rgba(124,58,237,.4);outline-offset:2px}
+</style>
+<script>
+// dark auth panels: white wordmark
+document.querySelectorAll('.authside .logo, [style*="color:#fff"] .logo').forEach(l=>{l.style.color='#fff'});
+document.querySelectorAll('a.logo').forEach(l=>{
+  const dark=l.closest('.authside')||l.style.color==='rgb(255, 255, 255)';
+  if(dark){l.querySelectorAll('span,em').forEach(x=>x.style.color='#fff');
+    const img=l.querySelector('img');if(img)img.src='logo-dark.svg';}});
+</script>
 </body></html>
