@@ -169,7 +169,7 @@ footer{background:#0c0a1d}
 <section id="products"><div class="wrap"><span class="kicker">Products</span>
 <h2>One platform for collections,<br>payouts and reconciliation.</h2>
 <div class="grid3">
-<div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div><h3>Payment Links</h3><p>A hosted checkout page tuned for conversion. Mobile Money prompt, card, bank and QR, with no redirects away from your store.</p><div class="cardviz"><span class="cv-pill on">Mobile Money</span><span class="cv-pill">Card</span><span class="cv-pill">Bank</span><div class="cv-bar"><i style="width:72%"></i></div><small>GH₵ 450.00 · prompt sent</small></div></div>
+<div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div><h3>Payment Page</h3><p>The page your customer opens from your link. Mobile Money prompt, card and bank, with your business name and amount up front.</p><div class="cardviz"><span class="cv-pill on">Mobile Money</span><span class="cv-pill">Card</span><span class="cv-pill">Bank</span><div class="cv-bar"><i style="width:72%"></i></div><small>GH₵ 450.00 · prompt sent</small></div></div>
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div><h3>Payment Links</h3><p>No website required. Create a link in seconds, share it on WhatsApp or Instagram, and track every payment in your dashboard.</p><div class="cardviz"><code>pay.fastpay.gh/acmeretail</code><div class="cv-bar"><i style="width:88%"></i></div><small>142 payments · GH₵ 38,240 collected</small></div></div>
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6"/></svg></div><h3>Invoices</h3><p>Professional invoices with payment built in, automatic reminders, and a clear record of who has paid and who has not.</p><div class="cardviz"><div class="cv-row"><span>INV-1042 · City Store GH</span><b class="ok-t">Paid</b></div><div class="cv-row"><span>INV-1041 · BlueMart</span><b class="pend-t">Pending</b></div></div></div>
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></div><h3>Payouts</h3><p>Send money to any Mobile Money wallet or bank account in Ghana. Single or bulk, with approval controls for your team.</p><div class="cardviz"><div class="cv-row"><span>MTN MoMo •• 0000</span><b>GH₵ 8,400</b></div><div class="cv-row"><span>GCB Bank •• 8841</span><b>GH₵ 15,000</b></div></div></div>
@@ -196,7 +196,7 @@ footer{background:#0c0a1d}
 <section><div class="wrap"><span class="kicker">Getting started</span><h2>Live in three steps.</h2>
 <div class="grid3">
 <div class="card"><h3>1. Create your account</h3><p>Register your business and verify your identity. Test mode is available immediately, before verification completes.</p></div>
-<div class="card"><h3>2. Choose how you get paid</h3><p>Payment links and invoices with no code, or add Checkout to your website or app with our API.</p></div>
+<div class="card"><h3>2. Choose how you get paid</h3><p>Payment links and invoices with no code, or connect your website or app with our API.</p></div>
 <div class="card"><h3>3. Get settled same day</h3><p>Funds arrive in your Mobile Money wallet or bank account the same day, seven days a week.</p></div>
 </div></div></section>
 
@@ -219,7 +219,7 @@ Idempotency-Key: order_8841
 200 OK
 {
   "status": "success",
-  "checkout_url": "pay.fastpay.gh/c/8841"
+  "payment_url": "pay.fastpay.gh/p/8841"
 }</pre>
 </div></div></section>
 
@@ -238,7 +238,7 @@ Idempotency-Key: order_8841
 <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><h3>Verified settlements</h3><p>We confirm with the provider before we credit you. A timeout is investigated, never assumed failed.</p></div>
 </div>
 <div style="max-width:760px;margin:56px auto 0"><h2 style="text-align:center">Frequently asked questions</h2>
-<details><summary>Do I need a website to use FastPay?</summary><p>No. Create a payment link or invoice and share it anywhere. If you have a website or app, Checkout and our API integrate in minutes.</p></details>
+<details><summary>Do I need a website to use FastPay?</summary><p>No. Create a payment link or invoice and share it anywhere. If you have a website or app, our API integrates in minutes.</p></details>
 <details><summary>How fast do I get my money?</summary><p>Same-day settlement to your Mobile Money wallet or bank account, seven days a week.</p></details>
 <details><summary>Which payment methods are supported?</summary><p>MTN Mobile Money, Telecel Cash, AirtelTigo Money, Visa, Mastercard, Gh-Link, bank transfer, USSD and QR.</p></details>
 <details><summary>What does it cost to start?</summary><p>Nothing. There are no setup or monthly fees — you pay a percentage only on successful payments.</p></details></div>
@@ -253,7 +253,7 @@ Idempotency-Key: order_8841
 
 <footer><div class="wrap"><div class="cols">
 <div><a class="logo" href="#" style="color:#fff"><img src="logo-dark.svg" alt="FastPay"><span>Fast<em style="color:#a78bfa">Pay</em></span></a><p style="margin-top:14px;line-height:1.65;max-width:300px">Payment infrastructure for businesses in Ghana and across Africa.</p></div>
-<div><h4>Products</h4><a href="#products">Checkout</a><a href="#products">Payment Links</a><a href="#products">Invoices</a><a href="#products">Payouts</a></div>
+<div><h4>Products</h4><a href="#products">Payment Page</a><a href="#products">Payment Links</a><a href="#products">Invoices</a><a href="#products">Payouts</a></div>
 <div><h4>Developers</h4><a href="#developers">API reference</a><a href="#developers">Webhooks</a><a href="#developers">SDKs</a><a href="#developers">System status</a></div>
 <div><h4>Company</h4><a href="#">About</a><a href="#">Careers</a><a href="#">Blog</a><a href="#">Contact</a></div>
 <div><h4>Legal</h4><a href="#">Terms</a><a href="#">Privacy</a><a href="#">Compliance</a><a href="#">Report fraud</a></div>
@@ -325,23 +325,12 @@ Idempotency-Key: order_8841
 <div id="dashBody"></div>
 </div></div></div>
 
-<!-- CHECKOUT -->
-<div id="view-checkout" class="view"><div style="min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(700px 400px at 80% 0,#ddd0ff,transparent),radial-gradient(600px 360px at 0 100%,#cfe4ff,transparent),#fbfaff">
-<div class="paycard" style="width:min(460px,100%)">
-<div class="merch"><div class="ava">A</div><div><b>BlueMart Ltd</b><div style="color:var(--mut);font-size:.86rem">pay.fastpay.gh/acmeretail</div></div><img src="logo.svg" style="width:34px;margin-left:auto;border-radius:10px" alt=""></div>
-<div class="amt">GH₵ 450.00</div><div style="color:var(--mut);font-size:.9rem">Order #FP-8841 · Fresh produce box</div>
-<div class="chan" id="coChan"><button class="on" onclick="coTab(this,'momo')"> MoMo</button><button onclick="coTab(this,'card')"> Card</button><button onclick="coTab(this,'bank')"> Bank</button><button onclick="coTab(this,'qr')">QR</button></div>
-<div id="coBody"></div>
-<p style="text-align:center;color:var(--mut);font-size:.8rem;margin-top:16px"> Secured by <b>FastPay</b> · Never share your PIN or OTP</p>
-<button style="width:100%;text-align:center;color:var(--mut);font-weight:700;margin-top:10px" onclick="show('home')">Cancel payment</button>
-</div></div></div>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const $=s=>document.querySelector(s);
 function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('#view-'+v).classList.add('on');window.scrollTo(0,0);
- if(v==='checkout')coTab(document.querySelector('#coChan button'),'momo');
  if(window.innerWidth<=900)$('#dashBurger').style.display='grid';}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400)}
 function modal(html){$('#sheet').innerHTML=html;$('#modal').classList.add('on')}
@@ -454,7 +443,7 @@ settings:()=>`<h2 style="margin:0">Settings</h2><p class="lead">Business profile
 <button class="btn ghost sm" style="margin-top:10px" onclick="toast('Invite sent ')">+ Invite teammate</button></div>
 <div class="panel"><h3>Security</h3>
 <div class="check"><span></span><div><b>Two-factor authentication</b><p>Authenticator app enabled</p></div><span class="badge ok" style="margin-left:auto">On</span></div>
-<div class="check" style="border:0"><span></span><div><b>Checkout branding</b><p>Logo + purple/blue theme</p></div><button class="btn ghost sm" style="margin-left:auto" onclick="show('checkout')">Preview</button></div></div></div>`,
+<div class="check" style="border:0"><span></span><div><b>Payment page branding</b><p>Logo + purple/blue theme</p></div><button class="btn ghost sm" style="margin-left:auto" onclick="show('checkout')">Preview</button></div></div></div>`,
 admin:()=>`<h2 style="margin:0">Admin / Owner </h2><p class="lead">Platform-wide control — merchants, approvals, routing and fees.</p>
 <div class="kpis" style="margin-top:20px"><div class="kpi"><span>Platform volume (30d)</span><b>GH₵ 4.82M</b><span class="up">▲ 41%</span></div>
 <div class="kpi"><span>Active merchants</span><b>12,418</b><span class="up">▲ 312 this month</span></div>
