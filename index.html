@@ -494,18 +494,7 @@ function coPay(btn){btn.disabled=true;btn.textContent=' Approve the prompt on yo
 
 // Live wiring: same-origin session API (Next rewrite -> FastPay API).
 // Falls back to demo data when signed out / offline — never blocks UI.
-async function tryLive(){
-  try{
-    const r=await fetch('/api/v1/me/stats?days=30',{credentials:'include',cache:'no-store'});
-    if(!r.ok) return;
-    const d=await r.json();
-    window.FASTPAY_LIVE=d;
-    toast('● Live data connected — showing your real account');
-    const b=document.createElement('span');b.className='badge ok';b.textContent='● LIVE DATA';
-    const top=document.querySelector('.top'); if(top) top.appendChild(b);
-  }catch(e){/* demo mode */}
-}
-dash('overview');tryLive();
+dash('overview');
 </script>
 <style>
 /* 3D depth + professional polish pass */
@@ -794,6 +783,8 @@ window.dash=function(view){
       <input id="setAutoApprove" class="inp" type="number" step="100" min="0" value="${S.autoApproveLimit}"></label>
     <label>Instant payout extra fee (%)
       <input id="setInstantFee" class="inp" type="number" step="0.1" min="0" value="${S.instantFeePct}"></label>
+    <label>Backend admin key
+      <input id="setAdminKey" class="inp" type="password" autocomplete="off" placeholder="ADMIN_KEY set on Railway"></label>
    </div>
    <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:20px">
      <label class="switch"><input type="checkbox" id="setInstant" ${S.instantEnabled?'checked':''}> Offer instant payout as an option to merchants</label>
@@ -1061,27 +1052,33 @@ window.payTab=function(btn,kind){
 </script>
 
 <script>
-// Live backend wiring (falls back to local demo when API unreachable)
+// Live backend wiring. Set FP_API_BASE to the Railway domain when deployed
+// (empty = same-origin API on Vercel).
+const FP_API_BASE='';
 (function(){
-  fetch('/api/settings').then(r=>r.ok?r.json():null).then(cfg=>{
+  fetch(FP_API_BASE+'/api/settings').then(r=>r.ok?r.json():null).then(cfg=>{
     if(cfg){Object.assign(FP_SETTINGS,cfg);localStorage.setItem('fastpay_settings',JSON.stringify(FP_SETTINGS));}
   }).catch(()=>{});
   const _save=window.fpSaveSettings;
   window.fpSaveSettings=function(){
     _save();
-    fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json',
+    const key=document.getElementById('setAdminKey')?.value.trim();
+    if(key)sessionStorage.setItem('fp_admin_key',key);
+    fetch(FP_API_BASE+'/api/settings',{method:'PUT',headers:{'Content-Type':'application/json',
       'x-admin-key':sessionStorage.getItem('fp_admin_key')||''},
       body:JSON.stringify(FP_SETTINGS)})
-      .then(r=>{if(r.ok)toast('Settings saved to backend');}).catch(()=>{});
+      .then(async r=>{const d=await r.json().catch(()=>({}));
+        toast(r.ok?'Settings saved to backend':'Backend did not save: '+(d.error||r.status));})
+      .catch(()=>toast('Backend unreachable — settings saved on this device only'));
   };
   window.fpPayLive=function(){
     const phone=document.getElementById('payNumber')?.value||'';
     const network=document.querySelector('#netGrid button.on')?.textContent.trim()||'MTN MoMo';
-    fetch('/api/payments',{method:'POST',headers:{'Content-Type':'application/json'},
+    fetch(FP_API_BASE+'/api/payments',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({amount:450,phone,network})})
       .then(r=>r.json()).then(d=>toast(d.status==='prompt_sent'
         ?'Approve the prompt on your phone to complete payment':(d.error||'Payment failed')))
-      .catch(()=>toast('Approve the prompt on your phone to complete payment'));
+      .catch(()=>toast('Could not reach payment service — no prompt sent'));
   };
 })();
 </script>
