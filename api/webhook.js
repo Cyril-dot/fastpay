@@ -1,12 +1,25 @@
-// Provider callback: verify signature, credit merchant, fire merchant webhook.
+// Webhook ingress (same service): provider -> FastPay -> merchant.
 const crypto=require('crypto');
 const {env}=require('../lib/env');
-module.exports=(req,res)=>{
+module.exports=async(req,res)=>{
+  if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
   const secret=env.webhookSecret;
-  const sig=req.headers['x-signature']||'';
   if(secret){
-    const expect=crypto.createHmac('sha256',secret).update(JSON.stringify(req.body||{})).digest('hex');
+    const sig=req.headers['x-signature']||'';
+    const expect=crypto.createHmac('sha256',secret)
+      .update(JSON.stringify(req.body||{})).digest('hex');
     if(sig!==expect)return res.status(401).json({error:'bad signature'});
+  }
+  const event=req.body||{};
+  console.log(JSON.stringify({webhook:event.type||'payment',reference:event.reference,status:event.status}));
+  // Forward to merchant webhook if configured, signed with the same secret
+  if(env.merchantWebhookUrl){
+    try{
+      const body=JSON.stringify(event);
+      const sig=secret?crypto.createHmac('sha256',secret).update(body).digest('hex'):'';
+      await fetch(env.merchantWebhookUrl,{method:'POST',
+        headers:{'Content-Type':'application/json','x-signature':sig},body});
+    }catch(e){console.log('merchant webhook failed',e.message);}
   }
   res.json({received:true});
 };
