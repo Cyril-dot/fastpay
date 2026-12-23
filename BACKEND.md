@@ -54,3 +54,10 @@ WEBHOOK_SECRET
 PROVIDER_API_KEY
 PROVIDER_SECRET
 DATABASE_URL
+
+## Railway API service
+Deploy this repo on Railway as a service: it runs `node server.js` (railway.json),
+health check `/health`. Set env vars on Railway:
+ADMIN_KEY, WEBHOOK_SECRET, PROVIDER_API_KEY, PROVIDER_SECRET, DATABASE_URL,
+CORS_ORIGIN=https://fastpay-flame-sigma.vercel.app
+Frontend points at the Railway domain for /api/* once live.
