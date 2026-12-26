@@ -1,4 +1,4 @@
-# FastPay
+# InstantPay
 
 Modern payment gateway for Ghana and Africa — Mobile Money, cards, bank transfer, USSD and QR through one integration, with same-day settlement.
 
@@ -12,7 +12,7 @@ Built on the CediLink codebase (Next.js monorepo: `apps/web` + `packages/api, db
 ## What's here
 - `index.html` — full product: homepage, auth, merchant dashboard, hosted checkout, admin
 - `brand/` — logo system
-- `FASTPAY_TODO.md` — detailed build checklist and remaining work
+- `INSTANTPAY_TODO.md` — detailed build checklist and remaining work
 
 ## Run
 Open `index.html` in a browser, or deploy the folder to Vercel as a static site.

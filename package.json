@@ -1,8 +1,8 @@
 {
-  "name": "fastpay-api",
+  "name": "instantpay-api",
   "version": "1.0.0",
   "private": true,
-  "description": "FastPay MoMo payment gateway API",
+  "description": "InstantPay MoMo payment gateway API",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" }

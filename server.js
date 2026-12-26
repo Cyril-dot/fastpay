@@ -1,4 +1,4 @@
-// FastPay service: ingress + API combined in one Railway service.
+// InstantPay service: ingress + API combined in one Railway service.
 const http=require('http');
 const {ingress}=require('./lib/ingress');
 const {env,envReport}=require('./lib/env');
@@ -14,7 +14,7 @@ const server=http.createServer((req,res)=>{
   ingress(req,res,()=>{
     const path=req.url.split('?')[0];
     if(path==='/health'||path==='/')
-      return res.json({service:'fastpay',ingress:'ok',api:'ok',status:'ok',env:envReport()});
+      return res.json({service:'instantpay',ingress:'ok',api:'ok',status:'ok',env:envReport()});
     const handler=routes[path];
     if(!handler){res.statusCode=404;return res.json({error:'not found',requestId:req.requestId});}
     let body='',size=0;
@@ -26,4 +26,4 @@ const server=http.createServer((req,res)=>{
   });
 });
 const port=env.port;
-server.listen(port,()=>{console.log('FastPay ingress+API listening on',port);console.log('Env:',envReport());});
+server.listen(port,()=>{console.log('InstantPay ingress+API listening on',port);console.log('Env:',envReport());});

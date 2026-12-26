@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="FastPay">
-<path d="M9 5h10v38H9z" fill="#FFFFFF"/>
-<path d="M9 5h31l-5 10H9z" fill="#60A5FA"/>
-<path d="M9 20h25l-5 10H9z" fill="#A78BFA"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="InstantPay">
+<rect x="11" y="4" width="26" height="8" rx="2" fill="#2563EB"/>
+<path d="M20 12h8v10l5-3-7 17h-6V26l-5 3z" fill="#A78BFA"/>
+<rect x="11" y="36" width="26" height="8" rx="2" fill="#7C3AED"/>
 </svg>

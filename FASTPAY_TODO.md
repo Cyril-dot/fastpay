@@ -1,10 +1,10 @@
-# FastPay — Detailed Build TODO
+# InstantPay — Detailed Build TODO
 Base: clone of Cyril-dot/cedilink (Next.js monorepo: apps/web + packages/api,db,identity,ingress,ledger,providers,queue,worker)
-Brand: FastPay · Purple #6D28D9 / Violet #8B5CF6 · Blue #2563EB / Sky #38BDF8 · White · Deep navy #0B0620
+Brand: InstantPay · Purple #6D28D9 / Violet #8B5CF6 · Blue #2563EB / Sky #38BDF8 · White · Deep navy #0B0620
 References studied: Paystack (modern payments hero, channels, dashboard), Flutterwave (products, payouts, payment links, balances nav), Payteller (Ghana MoMo-first, payment pages, API + signed webhooks, onboarding steps)
 
 ## 1. Brand
-- [x] Custom solid logo: bolt-F mark in purple→blue gradient tile + FastPay wordmark (SVG, favicon, dark/light)
+- [x] Custom solid logo: bolt-F mark in purple→blue gradient tile + InstantPay wordmark (SVG, favicon, dark/light)
 - [x] Colour system, typography, buttons, pills, cards, tables, modals, toasts
 
 ## 2. Homepage (Paystack/Flutterwave/Payteller level)
@@ -38,9 +38,9 @@ References studied: Paystack (modern payments hero, channels, dashboard), Flutte
 
 ## 7. Wiring & quality
 - [x] Mock data layer + all interactions clickable (routing, filters, modals, toasts, chart)
-- [x] Wire dashboard to real API: same-origin /api/v1 session calls (existing merchant dashboard pages already live-wired; /fastpay/ app attempts /api/v1/me/stats and falls back to demo when signed out)
+- [x] Wire dashboard to real API: same-origin /api/v1 session calls (existing merchant dashboard pages already live-wired; /instantpay/ app attempts /api/v1/me/stats and falls back to demo when signed out)
 - [ ] Verify live stats shape on deployed domain and map every KPI/table to real fields
-- [x] Rename layout metadata/OG to FastPay, purple/blue tokens in globals.css
-- [ ] Rename remaining CediLink strings in docs/emails/components; domain + env (NEXT_PUBLIC_SITE_URL, FASTPAY_API_URL)
+- [x] Rename layout metadata/OG to InstantPay, purple/blue tokens in globals.css
+- [ ] Rename remaining CediLink strings in docs/emails/components; domain + env (NEXT_PUBLIC_SITE_URL, INSTANTPAY_API_URL)
 - [x] Mobile 360px/320px + desktop check, screenshots
 - [ ] Push GitHub main; Chuks deploys on Vercel (never deploy direct)

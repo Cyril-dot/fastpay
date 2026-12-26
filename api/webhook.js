@@ -1,4 +1,4 @@
-// Webhook ingress (same service): provider -> FastPay -> merchant.
+// Webhook ingress (same service): provider -> InstantPay -> merchant.
 const crypto=require('crypto');
 const {env}=require('../lib/env');
 module.exports=async(req,res)=>{

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 48" role="img" aria-label="FastPay">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 48" role="img" aria-label="InstantPay">
 <path d="M9 5h10v38H9z" fill="#FFFFFF"/><path d="M9 5h31l-5 10H9z" fill="#60A5FA"/><path d="M9 20h25l-5 10H9z" fill="#A78BFA"/>
 <text x="52" y="34" font-family="Inter,Helvetica,Arial,sans-serif" font-size="29" font-weight="800" letter-spacing="-1" fill="#FFFFFF">Fast<tspan fill="#6D28D9">Pay</tspan></text>
 </svg>

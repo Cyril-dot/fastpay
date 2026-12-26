@@ -1,4 +1,4 @@
-# FastPay backend contract
+# InstantPay backend contract
 
 ## Admin-controlled platform settings
 Stored in `platform_settings` (single row, admin/owner only). Nothing is compulsory:
@@ -59,5 +59,5 @@ DATABASE_URL
 Deploy this repo on Railway as a service: it runs `node server.js` (railway.json),
 health check `/health`. Set env vars on Railway:
 ADMIN_KEY, WEBHOOK_SECRET, PROVIDER_API_KEY, PROVIDER_SECRET, DATABASE_URL,
-CORS_ORIGIN=https://fastpay-flame-sigma.vercel.app
+CORS_ORIGIN=https://instantpay-flame-sigma.vercel.app
 Frontend points at the Railway domain for /api/* once live.
