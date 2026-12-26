@@ -771,11 +771,11 @@ window.dash=function(view){
       <select id="setSettlement" class="inp">
         ${['Same day','T+1','T+2','Weekly'].map(x=>`<option ${S.settlement===x?'selected':''}>${x}</option>`).join('')}
       </select></label>
-    <label>Pay-in commission (%)
+    <label>Deposit commission (%)
       <input id="setPayinPct" class="inp" type="number" step="0.1" min="0" value="${S.payinCommissionPct}"></label>
-    <label>Payout commission (%)
+    <label>Withdrawal commission (%)
       <input id="setPayoutPct" class="inp" type="number" step="0.1" min="0" value="${S.payoutCommissionPct}"></label>
-    <label>Payout flat fee (GH₵)
+    <label>Withdrawal flat fee (GH₵)
       <input id="setPayoutFlat" class="inp" type="number" step="0.5" min="0" value="${S.payoutFlatFee}"></label>
     <label>Minimum payout (GH₵)
       <input id="setMinPayout" class="inp" type="number" step="1" min="0" value="${S.minPayout}"></label>
@@ -790,7 +790,7 @@ window.dash=function(view){
      <label class="switch"><input type="checkbox" id="setInstant" ${S.instantEnabled?'checked':''}> Offer instant payout as an option to merchants</label>
      <button class="btn" onclick="fpSaveSettings()">Save settings</button>
    </div>
-   <p style="color:#667085;font-size:.88rem;margin:16px 0 0">Example on GH₵1,000 — pay-in fee GH₵${fpFee(1000,'payin').toFixed(2)} · payout fee GH₵${fpFee(1000,'payout').toFixed(2)}</p>`;
+   <p style="color:#667085;font-size:.88rem;margin:16px 0 0">Example on GH₵1,000 — deposit fee GH₵${fpFee(1000,'payin').toFixed(2)} · withdrawal fee GH₵${fpFee(1000,'payout').toFixed(2)}</p>`;
   host.appendChild(panel);
 };
 </script>
