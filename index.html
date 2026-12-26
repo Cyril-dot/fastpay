@@ -1139,4 +1139,109 @@ const FP_API_BASE='';
   window.addEventListener('hashchange',go);if(routes[location.hash])setTimeout(go,80);
 })();
 </script>
+
+<script>
+// Provider keys + webhook secret live in Admin Settings
+(function(){
+  const _dash=window.dash;
+  window.dash=function(view){
+    _dash(view);
+    if(view!=='admin')return;
+    const host=document.getElementById('dashBody');
+    if(!host||document.getElementById('fpSecrets'))return;
+    const panel=document.createElement('div');panel.className='panel';panel.id='fpSecrets';
+    panel.innerHTML=`
+     <h3>Provider keys &amp; webhook secret</h3>
+     <p style="color:#475467;margin:-6px 0 18px">Set here in admin — no env vars needed for these. Saved values are never shown again.</p>
+     <div class="setgrid">
+      <label>Provider API key<input id="secProviderKey" class="inp" type="password" placeholder="Paste provider API key" autocomplete="off"></label>
+      <label>Provider API secret<input id="secProviderSecret" class="inp" type="password" placeholder="Paste provider secret" autocomplete="off"></label>
+      <label>Provider base URL<input id="secProviderUrl" class="inp" placeholder="https://provider.example.com"></label>
+      <label>Webhook secret<input id="secWebhook" class="inp" type="password" placeholder="Invent a long secret" autocomplete="off"></label>
+      <label>Merchant webhook URL<input id="secMerchantHook" class="inp" placeholder="https://merchant.example.com/webhook"></label>
+      <label>Backend admin key<input id="secAdminKey" class="inp" type="password" placeholder="Same ADMIN_KEY as on Render" autocomplete="off"></label>
+     </div>
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:20px">
+       <span id="secStatus" style="color:#667085;font-size:.9rem">Status loads after you enter the admin key.</span>
+       <button class="btn" onclick="fpSaveSecrets()">Save keys</button>
+     </div>`;
+    host.appendChild(panel);
+  };
+  window.fpSaveSecrets=function(){
+    const g=id=>document.getElementById(id).value.trim();
+    const key=g('secAdminKey');
+    if(key)sessionStorage.setItem('fp_admin_key',key);
+    fetch('/api/secrets',{method:'PUT',headers:{'Content-Type':'application/json',
+      'x-admin-key':key||sessionStorage.getItem('fp_admin_key')||''},
+      body:JSON.stringify({providerApiKey:g('secProviderKey'),providerSecret:g('secProviderSecret'),
+        providerBaseUrl:g('secProviderUrl'),webhookSecret:g('secWebhook'),
+        merchantWebhookUrl:g('secMerchantHook')})})
+      .then(async r=>{const d=await r.json().catch(()=>({}));
+        document.getElementById('secStatus').textContent=r.ok
+          ?'Saved — provider key: '+d.providerApiKey+', secret: '+d.providerSecret+', webhook: '+d.webhookSecret
+          :('Rejected: '+(d.error||r.status));
+        toast(r.ok?'Keys saved to backend':'Save failed — check admin key');})
+      .catch(()=>toast('Backend unreachable — keys not saved'));
+  };
+})();
+</script>
+
+<script>
+// Admin login against backend (email + password), token used for settings/secrets
+(function(){
+  window.fpAdminEnter=function(){
+    const email=document.querySelector('#view-adminlogin input[type=email]')?.value.trim();
+    const password=document.querySelector('#view-adminlogin input[type=password]')?.value;
+    fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email,password})})
+      .then(async r=>{const d=await r.json().catch(()=>({}));
+        if(r.ok&&d.token){sessionStorage.setItem('fp_admin','1');
+          sessionStorage.setItem('fp_admin_token',d.token);
+          location.hash='#/admin';location.reload();}
+        else toast(d.error||'Email or password is incorrect');})
+      .catch(()=>toast('Backend unreachable — check Render is awake'));
+  };
+  // settings + secrets send token, no key field needed
+  const _save=window.fpSaveSettings;
+  window.fpSaveSettings=function(){
+    const g=id=>document.getElementById(id);
+    if(g('setPayoutMode')){
+      FP_SETTINGS.payoutMode=g('setPayoutMode').value;
+      FP_SETTINGS.settlement=g('setSettlement').value;
+      FP_SETTINGS.instantEnabled=g('setInstant').checked;
+      FP_SETTINGS.instantFeePct=parseFloat(g('setInstantFee').value)||0;
+      FP_SETTINGS.payinCommissionPct=parseFloat(g('setPayinPct').value)||0;
+      FP_SETTINGS.payoutCommissionPct=parseFloat(g('setPayoutPct').value)||0;
+      FP_SETTINGS.payoutFlatFee=parseFloat(g('setPayoutFlat').value)||0;
+      FP_SETTINGS.minPayout=parseFloat(g('setMinPayout').value)||0;
+      FP_SETTINGS.autoApproveLimit=parseFloat(g('setAutoApprove').value)||0;
+      localStorage.setItem('instantpay_settings',JSON.stringify(FP_SETTINGS));
+    }
+    fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json',
+      'x-admin-token':sessionStorage.getItem('fp_admin_token')||''},
+      body:JSON.stringify(FP_SETTINGS)})
+      .then(r=>toast(r.ok?'Settings saved to backend':'Save rejected — sign in as admin again'))
+      .catch(()=>toast('Backend unreachable — saved locally only'));
+  };
+  window.fpSaveSecrets=function(){
+    const g=id=>document.getElementById(id).value.trim();
+    fetch('/api/secrets',{method:'PUT',headers:{'Content-Type':'application/json',
+      'x-admin-token':sessionStorage.getItem('fp_admin_token')||''},
+      body:JSON.stringify({providerApiKey:g('secProviderKey'),providerSecret:g('secProviderSecret'),
+        providerBaseUrl:g('secProviderUrl'),webhookSecret:g('secWebhook'),
+        merchantWebhookUrl:g('secMerchantHook')})})
+      .then(async r=>{const d=await r.json().catch(()=>({}));
+        const st=document.getElementById('secStatus');
+        if(st)st.textContent=r.ok
+          ?'Saved — provider key: '+d.providerApiKey+', secret: '+d.providerSecret+', webhook: '+d.webhookSecret
+          :('Rejected: '+(d.error||r.status));
+        toast(r.ok?'Keys saved to backend':'Save failed — sign in as admin again');})
+      .catch(()=>toast('Backend unreachable — keys not saved'));
+  };
+  // hide backend admin key fields everywhere
+  const hide=()=>document.querySelectorAll('label').forEach(l=>{
+    if(l.textContent.includes('Backend admin key'))l.style.display='none';});
+  setInterval(hide,800);hide();
+})();
+</script>
 </body></html>

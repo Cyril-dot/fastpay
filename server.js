@@ -7,6 +7,8 @@ const routes={
   '/api/payments':require('./api/payments'),
   '/api/payouts':require('./api/payouts'),
   '/api/webhook':require('./api/webhook'),
+  '/api/secrets':require('./api/secrets'),
+  '/api/admin/login':require('./api/admin-login'),
 };
 const server=http.createServer((req,res)=>{
   res.json=o=>{res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};

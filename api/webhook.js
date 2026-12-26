@@ -1,9 +1,9 @@
 // Webhook ingress (same service): provider -> InstantPay -> merchant.
 const crypto=require('crypto');
-const {env}=require('../lib/env');
+const secrets=require('../lib/secrets');
 module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-  const secret=env.webhookSecret;
+  const secret=secrets.get('webhookSecret');
   if(secret){
     const sig=req.headers['x-signature']||'';
     const expect=crypto.createHmac('sha256',secret)
@@ -13,11 +13,11 @@ module.exports=async(req,res)=>{
   const event=req.body||{};
   console.log(JSON.stringify({webhook:event.type||'payment',reference:event.reference,status:event.status}));
   // Forward to merchant webhook if configured, signed with the same secret
-  if(env.merchantWebhookUrl){
+  if(secrets.get('merchantWebhookUrl')){
     try{
       const body=JSON.stringify(event);
       const sig=secret?crypto.createHmac('sha256',secret).update(body).digest('hex'):'';
-      await fetch(env.merchantWebhookUrl,{method:'POST',
+      await fetch(secrets.get('merchantWebhookUrl'),{method:'POST',
         headers:{'Content-Type':'application/json','x-signature':sig},body});
     }catch(e){console.log('merchant webhook failed',e.message);}
   }
