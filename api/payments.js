@@ -8,7 +8,7 @@ module.exports=async(req,res)=>{
   const fee=payinFee(amount);
   if(!secrets.get('providerApiKey')||!secrets.get('providerSecret'))
     return res.status(503).json({status:'provider_not_configured',
-      error:'MoMo provider not configured yet — no prompt sent',amount,fee,net:amount-fee});
+      error:'MoMo provider not configured yet — no prompt sent',amount,fee,net:amount-fee,commissionDeducted:'immediately on credit'});
   // TODO provider: POST prompt to {network} MoMo using PROVIDER_API_KEY / PROVIDER_SECRET
   res.json({status:'prompt_sent',reference:reference||('FP-'+Date.now()),
     amount,fee,net:amount-fee,network:network||'MTN',phone});

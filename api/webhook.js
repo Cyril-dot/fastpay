@@ -1,6 +1,7 @@
 // Webhook ingress (same service): provider -> InstantPay -> merchant.
 const crypto=require('crypto');
 const secrets=require('../lib/secrets');
+const ledger=require('../lib/ledger');
 module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
   const secret=secrets.get('webhookSecret');
@@ -11,6 +12,10 @@ module.exports=async(req,res)=>{
     if(sig!==expect)return res.status(401).json({error:'bad signature'});
   }
   const event=req.body||{};
+  let credit=null;
+  if(event.status==='successful'&&event.amount&&event.reference)
+    credit=ledger.creditDeposit({reference:event.reference,amount:+event.amount,
+      phone:event.phone,network:event.network});
   console.log(JSON.stringify({webhook:event.type||'payment',reference:event.reference,status:event.status}));
   // Forward to merchant webhook if configured, signed with the same secret
   if(secrets.get('merchantWebhookUrl')){
@@ -21,5 +26,5 @@ module.exports=async(req,res)=>{
         headers:{'Content-Type':'application/json','x-signature':sig},body});
     }catch(e){console.log('merchant webhook failed',e.message);}
   }
-  res.json({received:true});
+  res.json({received:true,credit});
 };
