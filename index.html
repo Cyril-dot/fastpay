@@ -1082,4 +1082,61 @@ const FP_API_BASE='';
   };
 })();
 </script>
+
+<style>
+#view-docs{background:#f9fafb;min-height:100vh}
+.docwrap{max-width:880px;margin:0 auto;padding:44px 22px 80px}
+.doccard{background:#fff;border:1px solid #eaecf0;border-radius:16px;padding:28px;margin-bottom:18px}
+.doccard h3{margin:0 0 10px}
+.doccard code,.doccard pre{font-family:"JetBrains Mono",monospace}
+.doccard pre{background:#0b1220;color:#e0e7ff;border-radius:12px;padding:18px;overflow:auto;font-size:.86rem;line-height:1.6}
+.method{display:inline-block;font:800 .72rem Inter;letter-spacing:.08em;padding:4px 9px;border-radius:6px;margin-right:8px}
+.get{background:#ecfdf3;color:#027a48}.post{background:#f4f3ff;color:#5b21b6}.put{background:#fffaeb;color:#b54708}
+</style>
+<div class="view" id="view-docs">
+ <div class="docwrap">
+  <button class="backbtn" onclick="show('home')">← Back</button>
+  <h1 style="font-size:2.4rem;letter-spacing:-.03em;margin:0 0 10px">InstantPay API</h1>
+  <p style="color:#475467;line-height:1.65;margin:0 0 8px">Mobile Money collections and payouts for Ghana — MTN, Telecel, AirtelTigo. Direct MoMo push, signed webhooks, admin-controlled payout mode and commissions.</p>
+  <p style="color:#475467">Base URL <code style="background:#f4f3ff;color:#5b21b6;padding:4px 10px;border-radius:8px;font-weight:700">https://fastpay-ohhb.onrender.com</code></p>
+  <div class="doccard"><h3><span class="method get">GET</span>/health</h3>
+    <p style="color:#475467">Service + env status.</p>
+    <pre>curl https://fastpay-ohhb.onrender.com/health</pre></div>
+  <div class="doccard"><h3><span class="method post">POST</span>/api/payments</h3>
+    <p style="color:#475467">Collect by direct MoMo push. Customer approves the prompt on their phone.</p>
+    <pre>curl -X POST https://fastpay-ohhb.onrender.com/api/payments \
+  -H "Content-Type: application/json" \
+  -d '{"amount":450,"phone":"0244123456","network":"MTN","reference":"ORDER-8841"}'
+
+{ "status": "prompt_sent", "reference": "ORDER-8841",
+  "amount": 450, "fee": 6.75, "net": 443.25 }</pre></div>
+  <div class="doccard"><h3><span class="method post">POST</span>/api/payouts</h3>
+    <p style="color:#475467">Pay out to a MoMo wallet. Respects admin payout mode, instant toggle, minimum and auto-approve limit.</p>
+    <pre>curl -X POST https://fastpay-ohhb.onrender.com/api/payouts \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1000,"phone":"0244123456","network":"MTN","speed":"standard"}'
+
+{ "id": "PO-...", "amount": 1000, "fee": 7, "net": 993,
+  "status": "queued" }</pre></div>
+  <div class="doccard"><h3><span class="method get">GET</span>/api/settings</h3>
+    <p style="color:#475467">Payout mode, settlement schedule, pay-in and payout commission.</p>
+    <pre>curl https://fastpay-ohhb.onrender.com/api/settings</pre></div>
+  <div class="doccard"><h3>Webhooks</h3>
+    <p style="color:#475467;line-height:1.65">We POST signed events to your webhook URL. Verify the <code>x-signature</code> header: HMAC-SHA256 of the raw body with your webhook secret. Credit only on verified <code>successful</code> status, exact amount and reference — once.</p>
+    <pre>{ "type": "payment", "reference": "ORDER-8841",
+  "status": "successful", "amount": 450 }</pre></div>
+  <div class="doccard"><h3>Integration in 3 steps</h3>
+    <p style="color:#475467;line-height:1.8">1. Create a payment with <code>POST /api/payments</code><br>
+    2. Customer approves the MoMo prompt<br>
+    3. Confirm via signed webhook, then deliver</p></div>
+ </div>
+</div>
+<script>
+(function(){
+  const routes={'#/docs':()=>{document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+    document.getElementById('view-docs').classList.add('on');window.scrollTo(0,0);}};
+  const go=()=>{const r=routes[location.hash];if(r)r();};
+  window.addEventListener('hashchange',go);if(routes[location.hash])setTimeout(go,80);
+})();
+</script>
 </body></html>
