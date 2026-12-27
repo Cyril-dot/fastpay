@@ -1042,3 +1042,9 @@ a{color:var(--info)}
 .appCard .appMeta{margin:14px 0 0;border-bottom:0;padding-bottom:2px}
 .appCard .appActions{margin-top:14px}
 @media(max-width:400px){.appTop .statusPill{margin-left:0}.appChevron{margin-left:auto}}
+
+/* v42 webhook URL row: full backend URL + copy, wraps clean */
+.webhookUrlRow{flex-wrap:wrap}
+.webhookUrlRow code{flex:1 1 220px;overflow-wrap:anywhere;word-break:break-all;text-align:left}
+.webhookUrlRow button{flex:0 0 auto}
+@media(max-width:760px){.webhookUrlRow{flex-direction:row;align-items:center}}

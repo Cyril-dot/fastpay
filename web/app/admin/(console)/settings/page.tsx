@@ -10,7 +10,7 @@ export default function AdminSettings(){
  const [merchant,setMerchant]=useState('');
  const [mc,setMc]=useState({depositPct:'',withdrawalPct:'',withdrawalFlatFee:''});
  const [secrets,setSecrets]=useState({providerApiKey:'',providerSecret:'',
-  providerBaseUrl:'',webhookSecret:'',merchantWebhookUrl:''});
+  providerBaseUrl:'',merchantWebhookUrl:''});
  const [secretStatus,setSecretStatus]=useState<any>(null);
  const [keys,setKeys]=useState<any[]>([]);const [newKey,setNewKey]=useState('');
  const [copied,setCopied]=useState(false);const [gwPct,setGwPct]=useState('');
@@ -70,7 +70,7 @@ export default function AdminSettings(){
   setBusy('');
   if(r.ok){setSecretStatus(r.data);
    setSecrets({providerApiKey:'',providerSecret:'',providerBaseUrl:'',
-    webhookSecret:'',merchantWebhookUrl:''});
+    merchantWebhookUrl:''});
    setMsg({ok:true,text:'Keys saved. Saved values are never shown again.'});}
   else fail('Save');
  }
@@ -152,14 +152,17 @@ export default function AdminSettings(){
    </div>
    <div className="setgrid" style={{marginTop:14}}>
     {sec('providerApiKey','Secret key')}
-    {sec('webhookSecret','Webhook secret')}
    </div>
    <div className="sysRows" style={{marginTop:14}}>
     <div className="sysRow"><span>Base URL</span>
      <code className="mono">https://www.onenwallet.com/v1</code></div>
-    <div className="sysRow"><span>Webhook URL</span>
-     <code className="mono">{typeof window!=='undefined'
-      ?window.location.origin+'/api/webhook':'/api/webhook'}</code></div>
+    <div className="sysRow webhookUrlRow"><span>Webhook URL</span>
+     <code className="mono">https://fastpay-ohhb.onrender.com/api/webhook</code>
+     <button className="btn ghost btnXs" onClick={()=>{
+      navigator.clipboard?.writeText('https://fastpay-ohhb.onrender.com/api/webhook');
+      setMsg({ok:true,text:'Webhook URL copied.'});}}>Copy</button></div>
+    <div className="sysRow"><span>Webhook signing</span>
+     <span>Ed25519 · automatic</span></div>
    </div>
    <div className="saveBar">
     <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>

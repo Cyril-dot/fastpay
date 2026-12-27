@@ -227,9 +227,9 @@ const payment = await res.json();`}</Code>
   admin to revoke it and issue a replacement, then rotate your environment.</p></Sec>
 
  <Sec id="webhooks" title="Webhooks">
-  <p>Set your merchant webhook URL and signing secret with the platform admin
-  (Admin Settings). On a successful collection InstantPay forwards the signed
-  event to your URL:</p>
+  <p>Set your merchant webhook URL in Developers. InstantPay signs deliveries
+  to your URL with its own signing secret (separate from the payment
+  provider — there is no provider webhook secret to set):</p>
   <Code title="Event: payment_intent.succeeded">{`POST https://your-server.example/webhooks/instantpay
 Content-Type: application/json
 x-signature: <hex HMAC-SHA256 of the raw body>
@@ -326,8 +326,8 @@ function verify(rawBody, signature, secret) {
 
  <Sec id="go-live" title="Go-live checklist">
   <ol><li>Admin issues your <code>ip_live_…</code> key; store it server-side only.</li>
-  <li>Provider key and webhook secret set in Admin Settings; merchant webhook URL registered.</li>
-  <li>Webhook handler verifies <code>x-signature</code>, dedupes, and re-queries before delivering.</li>
+  <li>Provider secret key set in Admin Settings; merchant webhook URL registered.</li>
+  <li>Webhook handler verifies InstantPay <code>x-signature</code>, dedupes, and re-queries before delivering.</li>
   <li>Unique reference + Idempotency-Key on every create; unknown status never re-charges.</li>
   <li>Fees read from <code>GET /api/settings</code>, not hard-coded.</li>
   <li>Small real test: GH₵5 collection end to end (prompt → PIN → net credit once), then a small payout.</li>

@@ -118,7 +118,7 @@ const payment = await res.json();
     <button className="btn" onClick={saveHook}>Save webhook URL</button>
     <button className="btn ghost" onClick={testHook}>Send test event</button>
    </div>
-   <p className="muted" style={{marginTop:12}}>Signed: <code>x-signature</code></p>
+   <p className="muted" style={{marginTop:12}}>Signed by InstantPay: <code>x-signature</code></p>
    <pre>{`POST /webhooks/instantpay
 { "type": "payment_intent.succeeded",
   "data": { "reference": "order-4471",

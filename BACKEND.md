@@ -46,19 +46,20 @@ Per-merchant overrides live in `merchant_settings` (same fields, nullable — nu
 - POST /api/payouts             {amount, phone, network, speed} -> respects admin
                                 payout mode, instant toggle, min payout, auto-approve
 - GET  /api/payouts             payout list
-- POST /api/webhook             provider callback, HMAC x-signature = WEBHOOK_SECRET
+- POST /api/webhook             One Wallet callback, Ed25519-signed (no webhook secret)
 
 ## Env vars
 Render backend (key lines only): ADMIN_EMAIL, ADMIN_PASSWORD,
 ADMIN_TOKEN_SECRET, CORS_ORIGIN=https://fastpay-pi.vercel.app,
-DATABASE_URL, DIRECT_DATABASE_URL. Provider keys/webhook secret are
-admin-settings-set, not env. Vercel frontend: BACKEND_URL=<Render URL>.
+DATABASE_URL, DIRECT_DATABASE_URL. Provider secret key is
+admin-settings-set, not env. One Wallet webhook: register
+https://fastpay-ohhb.onrender.com/api/webhook — Ed25519, no secret. Vercel frontend: BACKEND_URL=<Render URL>.
 
 ## Security (27 Dec 2026 hardening)
 - Admin token HMAC-signed, 12h expiry; login lockout 5 fails/15min; set ADMIN_PASSWORD (default warns loudly).
 - ip_live_/ip_test_ keys SHA-256 hashed at rest, shown once, mode-enforced vs provider key, revocable (DELETE /api/keys).
 - Payouts require admin token or ip_ key. Payments validated (amount/phone/network/reference), idempotent by reference/Idempotency-Key, server-side fees only.
-- Webhook: One Wallet Ed25519 verified (kid lookup, 300s replay window) or HMAC x-signature over raw body; unsigned rejected when provider/secret configured; dedupe on event id; credit from re-queried provider merchant_amount, net once.
+- Webhook: One Wallet Ed25519 verified only (kid lookup, 300s replay window; no webhook secret exists); unsigned/HMAC-only rejected when provider configured/production; dedupe on event id; credit from re-queried provider merchant_amount, net once. InstantPay->merchant forwarding is HMAC x-signature with internal merchantSigningSecret, separate.
 - Ingress per-route rate limits, strict CORS to CORS_ORIGIN, HSTS/nosniff/frame-deny/CSP, 256KB body cap, generic 500s, no env in /health, SSRF-guarded secret URLs.
 - Tests: `npm test` (tests/security.test.js).
 
@@ -99,7 +100,7 @@ admin-settings-set, not env. Vercel frontend: BACKEND_URL=<Render URL>.
   live keys 403 and live pay-page/API payments 403 `verification_required`
   until approved. Links report `live:true` after approval.
 - Gateways: GET /api/gateways (admin) per-gateway selected/enabled/commission
-  + apiKey/providerSecret/webhookSecret set|missing (never values);
+  + apiKey set|missing (never values) + webhookSigning:'ed25519';
   PUT /api/settings gateways{onewallet:{enabled,commissionPct}} + selectedGateway
   (unknown gateway 400, never substituted); PUT /api/secrets {gateway:'onewallet',...};
   POST /api/gateways/test connection check. Disabled gateway blocks payment

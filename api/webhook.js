@@ -1,5 +1,7 @@
-// Webhook ingress: One Wallet Ed25519 (per their docs) or HMAC x-signature.
-// Unsigned deliveries are rejected whenever a provider key / secret is configured.
+// Webhook ingress: One Wallet Ed25519 ONLY (per their docs — no webhook
+// secret exists; public keys at /.well-known/onewallet-webhook-keys.json).
+// Unsigned/HMAC-only deliveries rejected when provider configured/production.
+// HMAC x-signature below is InstantPay->merchant forwarding, separate.
 // Credit only on re-queried provider state, net once, deduped on event id.
 const crypto=require('crypto');
 const secrets=require('../lib/secrets');
@@ -26,19 +28,12 @@ async function verifyEd25519(req){
   try{return crypto.verify(null,Buffer.from(`${ts}.${eid}.${req.rawBody||''}`,'utf8'),
     crypto.createPublicKey(pem),Buffer.from(parts.v1,'base64url'));}catch{return false;}
 }
-function verifyHmac(req,secret){
-  const sig=req.headers['x-signature']||'';
-  const expect=crypto.createHmac('sha256',secret).update(req.rawBody||'').digest('hex');
-  const a=Buffer.from(sig),b=Buffer.from(expect);
-  return a.length===b.length&&crypto.timingSafeEqual(a,b);
-}
 module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-  const secret=secrets.get('webhookSecret');
-  const live=ow.configured()||!!secret||process.env.NODE_ENV==='production';
+  const secret=secrets.get('merchantSigningSecret'); // forwarding only
+  const live=ow.configured()||process.env.NODE_ENV==='production';
   let verified=false;
   if(req.headers['x-onewallet-signature'])verified=await verifyEd25519(req);
-  else if(secret&&req.headers['x-signature'])verified=verifyHmac(req,secret);
   if(live&&!verified)return res.status(401).json({error:'bad or missing signature'});
   const event=req.body||{};
   const eventId=event.id||req.headers['x-onewallet-event-id'];

@@ -52,22 +52,19 @@ test('payments validation: bad amount/phone/network/key',async()=>{
 test('payouts require auth',async()=>{
   assert.equal((await call('/api/payouts',{method:'POST',body:{amount:100,phone:'0241234567'}})).status,401);
   assert.equal((await call('/api/payouts')).status,401);});
-test('webhook unsigned rejected when secret set; HMAC + dedupe + net once',async()=>{
-  secrets.set({webhookSecret:'whsec-test'});
+test('webhook: One Wallet has no secret — unsigned and HMAC-only rejected when key set',async()=>{
+  secrets.set({providerApiKey:'ok_live_testkeyfortests123456',merchantSigningSecret:'whsec-test'});
   const evt={id:'evt_1',type:'payment_intent.succeeded',
     data:{reference:'SEC-REF-1',merchant_amount:10000}};
   assert.equal((await call('/api/webhook',{method:'POST',body:evt})).status,401);
   const raw=JSON.stringify(evt);
   const sig=crypto.createHmac('sha256','whsec-test').update(raw).digest('hex');
-  const send=()=>fetch(base+'/api/webhook',{method:'POST',
-    headers:{'Content-Type':'application/json','x-signature':sig},body:raw})
-    .then(async r=>({status:r.status,data:await r.json()}));
-  const bal0=ledger.balance();
-  const r1=await send();assert.equal(r1.status,200);
-  assert.equal(r1.data.credit.net,98.5); // GH₵100 - 1.5% server-side
-  const r2=await send();assert.equal(r2.data.duplicate,true);
-  assert.equal(ledger.balance(),bal0+98.5);});
+  const r=await fetch(base+'/api/webhook',{method:'POST',
+    headers:{'Content-Type':'application/json','x-signature':sig},body:raw});
+  assert.equal(r.status,401); // HMAC is merchant-forwarding only, never ingress
+  secrets._reset();});
 test('One Wallet Ed25519 webhook verify + stale rejected',async()=>{
+  secrets.set({providerApiKey:'ok_live_testkeyfortests123456'});
   const {publicKey,privateKey}=crypto.generateKeyPairSync('ed25519');
   const pem=publicKey.export({type:'spki',format:'pem'});
   const realFetch=global.fetch;
@@ -85,8 +82,9 @@ test('One Wallet Ed25519 webhook verify + stale rejected',async()=>{
       'x-onewallet-signature':'kid=wk_test,v1='+sig},body:raw});
     assert.equal((await send(String(Number(ts)-1000))).status,401); // stale replay
     const ok=await send(ts);assert.equal(ok.status,200);
-    assert.equal((await ok.json()).credit.net,49.25);
-  }finally{global.fetch=realFetch;}});
+    assert.equal((await ok.json()).credit.net,49.25); // net once
+    const dup=await send(ts);assert.equal((await dup.json()).duplicate,true);
+  }finally{global.fetch=realFetch;secrets._reset();}});
 test('secrets never returned; SSRF urls rejected',async()=>{
   secrets.set({providerBaseUrl:'https://169.254.169.254/latest',merchantWebhookUrl:'http://localhost:3000/x'});
   const r=await call('/api/secrets',{headers:{'x-admin-token':token}});
@@ -398,7 +396,7 @@ test('APPLICATION FLOW: signup pending -> docs -> reject -> resubmit -> approve 
     body:{amount:25,phone:'0241234571',network:'MTN',reference:appLinkRef}});
   assert.equal(pay2.status,503);assert.equal(pay2.data.status,'provider_not_configured');
 });
-test('GATEWAY ADMIN: per-gateway list/keys/webhook secret/toggle, unknown rejected',async()=>{
+test('GATEWAY ADMIN: per-gateway list/key/toggle, Ed25519 no webhook secret, unknown rejected',async()=>{
   const A={'x-admin-token':token};
   assert.equal((await call('/api/gateways')).status,401);
   const g=await call('/api/gateways',{headers:A});
@@ -412,13 +410,16 @@ test('GATEWAY ADMIN: per-gateway list/keys/webhook secret/toggle, unknown reject
   assert.equal((await call('/api/settings',{method:'PUT',headers:A,
     body:{selectedGateway:'bogus'}})).status,400); // never substituted
   assert.equal((await call('/api/secrets',{method:'PUT',headers:A,
-    body:{gateway:'bogus',webhookSecret:'x'}})).status,400);
+    body:{gateway:'bogus',providerApiKey:'x'}})).status,400);
   const sec=await call('/api/secrets',{method:'PUT',headers:A,
-    body:{gateway:'onewallet',webhookSecret:'whsec-ops'}});
-  assert.equal(sec.data.webhookSecret,'set');
-  assert.ok(!JSON.stringify(sec.data).includes('whsec-ops')); // value never returned
+    body:{gateway:'onewallet',providerApiKey:'ok_live_opskeyfortests1234567'}});
+  assert.equal(sec.data.providerApiKey,'set');
+  assert.equal(sec.data.webhookSecret,undefined); // no such field
+  assert.ok(!JSON.stringify(sec.data).includes('ok_live_ops')); // value never returned
   const g2=await call('/api/gateways',{headers:A});
-  assert.equal(g2.data.gateways[0].webhookSecret,'set');
+  assert.equal(g2.data.gateways[0].apiKey,'set');
+  assert.equal(g2.data.gateways[0].webhookSigning,'ed25519');
+  assert.equal(g2.data.gateways[0].webhookSecret,undefined);
   secrets._reset();
 });
 test('REFUNDS: match ref+phone, duplicate, claim+lease, parked then sent once',async()=>{

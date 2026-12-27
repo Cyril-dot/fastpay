@@ -8,7 +8,7 @@ module.exports=async(req,res)=>{
       enabled:!!s.gateways?.onewallet?.enabled,
       commissionPct:s.gateways?.onewallet?.commissionPct??null,
       apiKey:st.providerApiKey,providerSecret:st.providerSecret,
-      webhookSecret:st.webhookSecret}]});} // set/missing only, never values
+      webhookSigning:'ed25519'}]});} // One Wallet: no webhook secret, Ed25519 automatic
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
   const id=(req.body||{}).gateway||'onewallet';
   if(id!=='onewallet')return res.status(400).json({error:'unknown gateway'});
