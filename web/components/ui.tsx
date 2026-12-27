@@ -3,7 +3,7 @@ import {mtnLogo,telecelLogo,airteltigoLogo} from './logos';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useEffect,useState} from 'react';
-import {api,clearToken} from '@/lib/api';
+import {api,clearToken,isApproved} from '@/lib/api';
 export const Logo=()=>(<Link href="/" className="brand"><img src="/logo.svg" alt=""/><span>Instant<em>Pay</em></span></Link>);
 export const Card=({title,children}:{title?:string;children?:React.ReactNode})=>(
  <section className="card">{title&&<h3>{title}</h3>}{children}</section>);
@@ -93,6 +93,12 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const rest=links.filter(([href])=>!bottomHrefs.includes(href));
  const signoutHref=admin?'/admin/login':'/login';
  const signOut=()=>{clearToken('fp_admin_token');clearToken('ip_merchant_token');};
+ const approved=isApproved(me);
+ const modeLabel=admin?'Admin':!me?'':approved?'Live mode'
+  :me.status==='rejected'||me.verification?.status==='rejected'?'Rejected':'Pending';
+ const modeShort=admin?'Admin':!me?'':approved?'Live'
+  :me.status==='rejected'||me.verification?.status==='rejected'?'Rejected':'Pending';
+ const modeCls='modePill'+(admin?' modeAdmin':approved?' modeLive':'');
  const initials=((admin?'InstantPay Admin':(me?.businessName||'InstantPay Merchant'))
   .split(/\s+/).slice(0,2).map((w:string)=>w[0]).join('')||'IP').toUpperCase();
  return(<div className={'shell'+(collapsed?' shellCollapsed':'')}>
@@ -122,7 +128,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
   <header className="mobileTop">
    <Logo/>
    <div className="mobileTopActions">
-    <span className={admin?'modePill modeAdmin':'modePill'}>{admin?'Admin':'Test'}</span>
+    {modeShort&&<span className={modeCls}>{modeShort}</span>}
     <button type="button" className="iconBtn" aria-label="Search"
      onClick={()=>setSearchOpen(v=>!v)}><Icon d={SEARCH} size={20}/></button>
     <button type="button" className="iconBtn" aria-label="Notifications" onClick={openNotes}>
@@ -137,7 +143,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
   <main className="main">
    <div className="topTools">
     {searchBox('searchInp')}
-    {!admin&&<span className="modePill">Test mode</span>}
+    {!admin&&modeLabel&&<span className={modeCls}>{modeLabel}</span>}
     <button type="button" className="iconBtn bellBtn" aria-label="Notifications" onClick={openNotes}>
      <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>

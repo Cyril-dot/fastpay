@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {Card,Empty,NetworkBadge} from '@/components/ui';
 import {IncomeChart} from '@/components/income';
-import {api} from '@/lib/api';
+import {api,isApproved} from '@/lib/api';
 import Link from 'next/link';
 const money=(n:any)=>'GH₵ '+Number(n||0).toFixed(2);
 export default function Overview(){
@@ -20,7 +20,7 @@ export default function Overview(){
  },[]);
  const setup=[
   ['Add payout MoMo account',!!me?.payoutPhone,'/dashboard/settings','Add account'],
-  ['Verify your business',me?.verification?.status==='verified'||me?.status==='verified','/dashboard/verification','Verify'],
+  ['Verify your business',isApproved(me),'/dashboard/verification','Verify'],
   ['Create an API key',keys.length>0,'/dashboard/developers','Create key'],
   ['Create a payment link',links.length>0,'/dashboard/payment-links','Create link'],
  ] as const;
@@ -34,7 +34,7 @@ export default function Overview(){
    <div className="bandTop">
     <div className="bandWho"><span className="bandLabel">Merchant</span>
      <h2>{me?.businessName||'Overview'}</h2><span className="bandRule"/></div>
-    <span className="pillLive">{me?.status==='verified'||me?.verification?.status==='verified'?'Live':'Test'}</span>
+    {me&&<span className={isApproved(me)?'pillLive':'pillTest'}>{isApproved(me)?'Live':'Pending'}</span>}
    </div>
    <div className="bandRow">
     <div><span className="bandLabel">Available balance</span>

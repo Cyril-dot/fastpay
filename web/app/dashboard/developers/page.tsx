@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {Card,Empty} from '@/components/ui';
-import {api} from '@/lib/api';
+import {api,isApproved} from '@/lib/api';
 
 type KeyRow={key:string;mode:string;createdAt:string;revoked:boolean};
 
@@ -16,7 +16,7 @@ export default function Developers(){
  const [copied,setCopied]=useState('');
 
  useEffect(()=>{
-  api('/api/auth/me').then(r=>r.ok&&setHookUrl(r.data.merchant.webhookUrl||''));
+  api('/api/auth/me').then(r=>{if(r.ok){setHookUrl(r.data.merchant.webhookUrl||'');if(isApproved(r.data.merchant))setMode('live');}});
   loadKeys();
  },[]);
  async function loadKeys(){
