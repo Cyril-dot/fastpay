@@ -6,14 +6,19 @@ import {api,Settings} from '@/lib/api';
 import {IncomeChart} from '@/components/income';
 export default function AdminHome(){
  const [s,setS]=useState<Settings|null>(null);
- const [health,setHealth]=useState<any>(null);
+ // backend: checking | live | unreachable (network) | error (HTTP)
+ const [backend,setBackend]=useState('checking');
  const [secrets,setSecrets]=useState<any>(null);
+ const [secretsErr,setSecretsErr]=useState(''); // '' | auth | unreachable | error
  const [payouts,setPayouts]=useState<any[]>([]);
  useEffect(()=>{
-  api('/api/settings').then(r=>r.ok&&setS(r.data));
-  fetch('/health').then(r=>r.json()).then(setHealth)
-   .catch(()=>setHealth({status:'unreachable'}));
-  api('/api/secrets').then(r=>r.ok&&setSecrets(r.data));
+  api('/api/settings').then(r=>{
+   if(r.ok){setS(r.data);setBackend('live');}
+   else setBackend(r.status===0?'unreachable':'error');});
+  api('/api/secrets').then(r=>{
+   if(r.ok)setSecrets(r.data);
+   else setSecretsErr(r.status===401||r.status===403?'auth'
+    :r.status===0?'unreachable':'error');});
   api('/api/payouts').then(r=>r.ok&&Array.isArray(r.data)&&setPayouts(r.data));
  },[]);
  const pending=payouts.filter(p=>
@@ -45,8 +50,12 @@ export default function AdminHome(){
  if(pending.length)attention.push([
   pending.length+' payout(s) pending',
   '/admin/payouts','View queue']);
- if(health&&health.status!=='ok')attention.push([
+ if(secretsErr==='auth')attention.push([
+  'Session expired — sign in again','/admin/login','Sign in']);
+ else if(backend==='unreachable')attention.push([
   'Backend unreachable','/admin','Retry']);
+ else if(backend==='error'||secretsErr)attention.push([
+  'Backend error — retry','/admin','Retry']);
  const pill=(ok:boolean|null,label:string)=>(
   <span className={`statusPill ${ok===null?'pillNeutral':ok?'pillOk':'pillWarn'}`}>
    {label}</span>);
@@ -83,18 +92,17 @@ export default function AdminHome(){
   <Card title="System status">
    <div className="sysRows">
     {sysRow('Backend','',
-     pill(health?health.status==='ok':null,
-      health?(health.status==='ok'?'Live':'Unreachable'):'Checking…'))}
-    {sysRow('Ingress + API','',
-     pill(health?health.ingress==='ok'&&health.api==='ok':null,
-      health?.ingress==='ok'&&health?.api==='ok'?'OK':'—'))}
+     pill(backend==='checking'?null:backend==='live',
+      backend==='live'?'Live':backend==='checking'?'Checking…'
+       :backend==='unreachable'?'Unreachable':'Error'))}
     {sysRow('Provider key','',
      pill(secrets?secrets.providerApiKey==='set':null,
       secrets?(secrets.providerApiKey==='set'?'Configured':'Not set')
-       :'Sign in as admin'))}
+       :secretsErr==='auth'?'Sign in again':'—'))}
     {sysRow('Webhook secret','',
      pill(secrets?secrets.webhookSecret==='set':null,
-      secrets?(secrets.webhookSecret==='set'?'Configured':'Not set'):'—'))}
+      secrets?(secrets.webhookSecret==='set'?'Configured':'Not set')
+       :secretsErr==='auth'?'Sign in again':'—'))}
     {sysRow('Merchant webhook URL','',
      pill(secrets?secrets.merchantWebhookUrl==='set':null,
       secrets?(secrets.merchantWebhookUrl==='set'?'Configured':'Not set'):'—'))}

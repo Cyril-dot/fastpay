@@ -30,7 +30,7 @@ export default function AdminLogin(){
    <div className="authRow"><span/>
     <Link href="/forgot-password" className="authLink">Forgot password?</Link>
    </div>
-   <button className="btn authBtn" disabled={busy}>
+   <button type="submit" className="btn authBtn" disabled={busy}>
     {busy?'Signing in…':'Sign in to admin console'}</button>
   </form>
  </AuthShell>);

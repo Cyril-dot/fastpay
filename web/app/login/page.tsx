@@ -29,7 +29,7 @@ export default function Login(){
      <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> Remember me</label>
     <Link href="/forgot-password" className="authLink">Forgot password?</Link>
    </div>
-   <button className="btn authBtn" disabled={busy}>
+   <button type="submit" className="btn authBtn" disabled={busy}>
     {busy?'Signing in…':'Sign in'}</button>
   </form>
  </AuthShell>);

@@ -25,7 +25,7 @@ function ResetForm(){
   {!done&&<form onSubmit={submit} noValidate>
    <PasswordField value={password} onChange={setPassword} label="New password (8+ characters)"/>
    <PasswordField value={confirm} onChange={setConfirm} label="Confirm new password"/>
-   <button className="btn authBtn" disabled={busy||!token}>
+   <button type="submit" className="btn authBtn" disabled={busy||!token}>
     {busy?'Resetting…':'Reset password'}</button>
   </form>}
   {done&&<Link href="/login" className="btn authBtn" style={{display:'block',textAlign:'center'}}>Sign in</Link>}

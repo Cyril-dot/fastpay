@@ -913,3 +913,37 @@ a{color:var(--info)}
  .homePage footer{padding:40px 0 28px}}
 .homePage section.block,.homePage .devWrap,.homePage .ctaWrap{padding-left:20px;padding-right:20px}
 @media(max-width:760px){.homePage section.block,.homePage .devWrap,.homePage .ctaWrap{padding-left:16px;padding-right:16px}}
+
+/* v30 admin double-check: sidebar fixed, specificity-proof (beats sticky/grid rules above) */
+@media(min-width:761px){
+ .shell>aside.side{position:fixed;left:0;top:0;bottom:0;width:264px;height:100dvh;z-index:60;
+  display:flex;flex-direction:column;overflow:hidden}
+ .shell.shellCollapsed>aside.side{width:78px}
+ .shell>aside.side .sideNav{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+ .shell>.main{margin-left:264px;min-width:0}
+ .shell.shellCollapsed>.main{margin-left:78px}
+}
+
+/* v30b overflow fix: .main width:100% + sidebar margin clipped right side */
+@media(min-width:761px){
+ .shell>.main{width:auto;max-width:none;margin-left:264px;margin-right:0}
+ .shell.shellCollapsed>.main{margin-left:78px}
+ .topTools{min-width:0}.searchWrap{min-width:0}
+}
+.quickGrid{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.quickGrid .btn{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.tblWrap,.tableWrap{overflow-x:auto;max-width:100%}
+/* v30c tablet: sidebar eats 264px, stack admin tables earlier */
+@media(max-width:1100px){
+ .admTable thead{display:none}
+ .admTable,.admTable tbody,.admTable tr,.admTable td{display:block;width:100%}
+ .admTable tr{border:1px solid #eaecf0;border-radius:12px;padding:6px 14px;margin-bottom:10px;background:#fff}
+ .admTable tr:last-child{margin-bottom:0}
+ .admTable td{display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:10px 0;border-bottom:1px solid #f2f4f7;text-align:right;min-width:0;overflow-wrap:anywhere}
+ .admTable td:last-child{border-bottom:0}
+ .admTable td:before{content:attr(data-label);color:#98a2b3;font-size:.72rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;text-align:left;flex:none}
+ .admTable td.cellMain{justify-content:flex-start;text-align:left;padding-top:12px}
+ .admTable td.cellMain:before{display:none}
+}

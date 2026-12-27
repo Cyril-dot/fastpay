@@ -24,7 +24,7 @@ export default function Signup(){
    <label>Ghana Card number<input className="inp" required value={f.ghanaCard} onChange={set('ghanaCard')} placeholder="GHA-XXXXXXXXX-X" autoComplete="off"/></label>
    <label>Business registration<input className="inp" value={f.registration} onChange={set('registration')} placeholder="Optional"/></label>
    <PasswordField value={f.password} onChange={v=>setF({...f,password:v})} label="Password (8+ characters)"/>
-   <button className="btn authBtn" disabled={busy}>{busy?'Creating account…':'Create account'}</button>
+   <button type="submit" className="btn authBtn" disabled={busy}>{busy?'Creating account…':'Create account'}</button>
   </form>
  </AuthShell>);
 }

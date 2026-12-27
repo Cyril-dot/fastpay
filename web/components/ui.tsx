@@ -101,7 +101,6 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
     <button type="button" className="collapseBtn" onClick={toggleSide}
      aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!collapsed}>
      <Icon d={CHEV} size={17}/></button></div>
-   {admin&&<div className="badge sideBadge">ADMIN CONSOLE</div>}
    <nav className="sideNav" aria-label={admin?'Admin':'Merchant'}>
     {SECTIONS[admin?'admin':'merchant'].map(([sec,hrefs])=>(
      <div key={sec} className="sideSec"><p className="sideSecLabel">{sec}</p>
@@ -113,8 +112,8 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
    </nav>
    <div className="sideUser">
     <span className="avatar sideAvatar">{initials}</span>
-    <span className="sideUserText"><b>{admin?'Admin console':(me?.businessName||'Merchant account')}</b>
-     <small>{admin?'InstantPay':(me?.email||'')}</small></span>
+    <span className="sideUserText"><b>{admin?'Admin':(me?.businessName||'Merchant account')}</b>
+     <small>{admin?'':(me?.email||'')}</small></span>
     <Link href={signoutHref} className="signoutBtn" onClick={signOut}
      title="Sign out" aria-label="Sign out"><Icon d={OUT} size={18}/></Link>
    </div>
@@ -138,7 +137,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
   <main className="main">
    <div className="topTools">
     {searchBox('searchInp')}
-    <span className={admin?'modePill modeAdmin':'modePill'}>{admin?'Admin console':'Test mode'}</span>
+    {!admin&&<span className="modePill">Test mode</span>}
     <button type="button" className="iconBtn bellBtn" aria-label="Notifications" onClick={openNotes}>
      <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>

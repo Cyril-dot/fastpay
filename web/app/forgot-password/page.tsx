@@ -21,7 +21,7 @@ export default function Forgot(){
    <label>Email<input className="inp" type="email" value={email} required
     autoComplete="email" placeholder="you@business.example"
     onChange={e=>setEmail(e.target.value)}/></label>
-   <button className="btn authBtn" disabled={busy}>
+   <button type="submit" className="btn authBtn" disabled={busy}>
     {busy?'Sending…':'Send reset instructions'}</button>
   </form>
  </AuthShell>);}
