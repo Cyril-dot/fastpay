@@ -93,14 +93,16 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  </div>);
 }
 export const dashLinks:[string,string][]=[['/dashboard','Overview'],
- ['/dashboard/transactions','Transactions'],['/dashboard/payment-links','Payment links'],
+ ['/dashboard/transactions','Payments'],['/dashboard/payment-links','Payment Links'],
+ ['/dashboard/balances','Settlements'],['/dashboard/payouts','Payouts'],
+ ['/dashboard/developers','Developers'],['/dashboard/settings','Account'],
  ['/dashboard/invoices','Invoices'],['/dashboard/customers','Customers'],
- ['/dashboard/balances','Balances'],['/dashboard/payouts','Payouts'],
- ['/dashboard/developers','Developers'],['/dashboard/verification','Verification'],
- ['/dashboard/team','Team'],['/dashboard/settings','Settings']];
+ ['/dashboard/verification','Verification'],['/dashboard/team','Team']];
 export const adminLinks:[string,string][]=[['/admin','Overview'],
- ['/admin/settings','Settings'],['/admin/merchants','Merchants'],['/admin/payouts','Payouts']];
-
+ ['/admin/applications','Applications'],['/admin/merchants','Merchants'],
+ ['/admin/payouts','Payouts'],['/admin/refunds','Refunds'],
+ ['/admin/stuck','Stuck payments'],['/admin/sweep-log','Sweep log'],
+ ['/admin/withdraw','Withdraw'],['/admin/settings','Settings']];
 export const NetworkBadge=({net}:{net:string})=>{
  const map:Record<string,[string,string]>={MTN:[mtnLogo,'MTN MoMo'],Telecel:[telecelLogo,'Telecel Cash'],
   AirtelTigo:[airteltigoLogo,'AirtelTigo Money']};

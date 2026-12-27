@@ -60,8 +60,9 @@ export default function Docs(){
   .docNote p{margin:0}
   @media(max-width:820px){
    .docGrid{grid-template-columns:minmax(0,1fr);gap:8px}
-   .docSide{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}
-   .docSide a{background:#fff;border:1px solid #eaecf0;padding:8px 12px}
+   .docSide{position:static;flex-direction:row;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;padding-bottom:4px;margin:0 -16px;padding-left:16px;padding-right:16px}
+   .docSide::-webkit-scrollbar{display:none}
+   .docSide a{background:#fff;border:1px solid #eaecf0;padding:8px 12px;flex:0 0 auto;white-space:nowrap;scroll-snap-align:start}
    .docWrap{padding:18px 16px 56px}
   }`}</style>
  <div className="docTop"><Logo/>
