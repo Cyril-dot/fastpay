@@ -1005,3 +1005,9 @@ a{color:var(--info)}
  .appWho{flex:1 1 calc(100% - 50px)}
  .appTop .statusPill{margin-left:48px}
 }
+
+/* v37 applications: all creation details grid */
+.appMeta dd{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:560px){.appMeta div:first-child{grid-column:auto}}
+.appMeta dt{letter-spacing:.03em}
+.appMeta dd{font-size:.86rem}

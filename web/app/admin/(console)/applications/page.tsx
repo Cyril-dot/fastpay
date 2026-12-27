@@ -10,9 +10,8 @@ export default function Page(){
  const [rows,setRows]=useState<any[]|null>(null);
  const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
  const [busy,setBusy]=useState('');
- const load=()=>api('/api/merchants').then(r=>setRows(r.ok
-  ?(r.data.merchants||[]).filter((m:any)=>
-   ['application_pending','pending_review'].includes(m.verification?.status)):[]));
+ const load=()=>api('/api/applications').then(r=>setRows(r.ok
+  ?(r.data.applications||[]):[]));
  useEffect(()=>{load();},[]);
  async function decide(m:any,action:string){
   setBusy(m.id+action);setMsg(null);
@@ -35,9 +34,17 @@ export default function Page(){
       <span className="statusPill pillWarn">{m.verification.status.replace(/_/g,' ')}</span>
      </div>
      <dl className="appMeta">
-      <div><dt>Ghana Card</dt><dd>{m.verification.ghanaCardMasked||'Awaiting documents'}</dd></div>
-      <div><dt>Submitted</dt><dd>{m.verification.submittedAt?fmt(m.verification.submittedAt):'—'}</dd></div>
-      <div><dt>Decision due</dt><dd>{m.application?.review_due_at?fmtDay(m.application.review_due_at):'—'}</dd></div>
+      <div><dt>Business</dt><dd>{m.businessName||'—'}</dd></div>
+      <div><dt>Email</dt><dd>{m.email||'—'}</dd></div>
+      <div><dt>Phone</dt><dd>{m.phone||'—'}</dd></div>
+      <div><dt>Ghana Card</dt><dd>{m.ghanaCardMasked||m.verification?.ghanaCardMasked||'Awaiting documents'}</dd></div>
+      <div><dt>Business registration</dt><dd>{m.registration||m.verification?.registration||'—'}</dd></div>
+      <div><dt>Payout network</dt><dd>{m.payoutNetwork||m.network||'Not set'}</dd></div>
+      <div><dt>Payout MoMo number</dt><dd>{m.payoutPhone||'Not set'}</dd></div>
+      <div><dt>Payout name</dt><dd>{m.payoutName||'Not set'}</dd></div>
+      <div><dt>Submitted</dt><dd>{(m.submittedAt||m.verification?.submittedAt)?fmt(m.submittedAt||m.verification.submittedAt):'—'}</dd></div>
+      <div><dt>Decision due</dt><dd>{(m.reviewDueAt||m.application?.review_due_at)?fmtDay(m.reviewDueAt||m.application.review_due_at):'—'}</dd></div>
+      <div><dt>Status</dt><dd>{(m.verificationStatus||m.verification?.status||m.status||'—').replace(/_/g,' ')}</dd></div>
      </dl>
      <div className="appActions">
       <button className="btn appBtn" disabled={!!busy||m.verification.status!=='pending_review'}

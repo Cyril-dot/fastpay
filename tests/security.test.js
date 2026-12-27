@@ -357,8 +357,22 @@ test('APPLICATION FLOW: signup pending -> docs -> reject -> resubmit -> approve 
   const ver=await call('/api/verification',{method:'POST',headers:H,
     body:{businessName:'Apply Biz',ghanaCard:'GHA-987654321-0',registration:'REG9'}});
   assert.equal(ver.data.verification.status,'pending_review');
+  await call('/api/auth/profile',{method:'PUT',headers:H,
+    body:{network:'Telecel',payoutPhone:'0201234570',payoutName:'Apply Biz'}});
   apps=await call('/api/applications?status=pending_review',{headers:A});
-  assert.ok(apps.data.applications.some(m=>m.id===appMid));
+  const appRow=apps.data.applications.find(m=>m.id===appMid);
+  assert.ok(appRow);
+  // ALL creation details for admin review (card masked, no hash/password)
+  assert.equal(appRow.businessName,'Apply Biz');
+  assert.equal(appRow.email,'apply@test.gh');
+  assert.ok(appRow.phone);assert.ok(appRow.ghanaCardMasked.startsWith('GHA-'));
+  assert.ok(!appRow.ghanaCardMasked.includes('987654'));
+  assert.equal(appRow.registration,'REG9');
+  assert.equal(appRow.payoutNetwork,'Telecel');
+  assert.ok(appRow.payoutPhone);assert.equal(appRow.payoutName,'Apply Biz');
+  assert.ok(appRow.submittedAt);assert.ok(appRow.reviewDueAt);
+  assert.equal(appRow.verificationStatus,'pending_review');
+  assert.ok(!JSON.stringify(appRow).includes('passwordHash'));
   // reject -> rejected; resubmit reopens; approve -> active + verified
   const rej=await call('/api/applications/decision',{method:'POST',headers:A,
     body:{id:appMid,action:'reject',reason:'Blurry card'}});
