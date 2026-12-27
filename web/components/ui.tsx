@@ -64,7 +64,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
   <main className="main">
    <div className="topTools">
     <input className="inp searchInp" placeholder="Search payments, customers, references" aria-label="Search"/>
-    <span className="modePill">Test mode</span>
+    <span className={admin?'modePill modeAdmin':'modePill'}>{admin?'Admin console':'Test mode'}</span>
     <Link href={admin?'/admin':'/dashboard'} className="toolBtn" aria-label="Notifications">Notifications</Link>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>
    </div>
