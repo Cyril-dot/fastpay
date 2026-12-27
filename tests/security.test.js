@@ -619,3 +619,44 @@ test('CREDIT: link payment unique ref, confirm poll credits merchant net once',a
     assert.equal(bal2.available,bal1.available);
   }finally{global.fetch=realFetch;secrets._reset();}
 });
+test('PAY errors exact: provider code surfaced, embedded=checkout, GH₵5,000 cap',async()=>{
+  // Above Ghana cap: refused locally, provider never called
+  let r=await call('/api/payments',{method:'POST',
+    body:{amount:5001,phone:'0241234599',network:'MTN',reference:'CAP-1'}});
+  assert.equal(r.status,400);assert.equal(r.data.error.code,'amount_above_maximum');
+  secrets.set({providerApiKey:'ok_live_'+'d'.repeat(24)});
+  const realFetch=global.fetch;let mode='inprogress';
+  global.fetch=(url,o)=>{
+    if(!String(url).includes('onenwallet.com'))return realFetch(url,o);
+    const body=JSON.parse(o.body);
+    if(mode==='inprogress')return Promise.resolve({ok:false,status:429,
+      json:async()=>({error:{code:'payment_in_progress',
+        message:'A prompt is already live for that number.',retry_after_seconds:240}})});
+    if(mode==='embedded')return Promise.resolve({ok:true,status:201,
+      json:async()=>({id:'pi_emb1',status:'requires_action',reference:body.reference,
+        amount:102,merchant_amount:100,fee_charged_to_customer:2,
+        checkout_url:'https://www.onenwallet.com/checkout/pi_emb1',
+        next_action:{type:'embedded'}})});
+    return Promise.resolve({ok:true,status:201,
+      json:async()=>({id:'pi_weird1',status:'requires_action',reference:body.reference,
+        amount:102,merchant_amount:100,fee_charged_to_customer:2,
+        next_action:{type:'carrier_pigeon'}})});};
+  try{
+    r=await call('/api/payments',{method:'POST',
+      body:{amount:1,phone:'0241234598',network:'MTN',reference:'ERR-1'}});
+    assert.equal(r.status,429);
+    assert.equal(r.data.error.code,'payment_in_progress');
+    assert.equal(r.data.error.retry_after_seconds,240);
+    mode='embedded';
+    r=await call('/api/payments',{method:'POST',
+      body:{amount:1,phone:'0241234597',network:'Telecel',reference:'EMB-1'}});
+    assert.equal(r.status,200,JSON.stringify(r.data));
+    assert.equal(r.data.status,'checkout_required'); // never fake prompt_sent
+    assert.match(r.data.checkoutUrl,/onenwallet\.com\/checkout/);
+    mode='weird';
+    r=await call('/api/payments',{method:'POST',
+      body:{amount:1,phone:'0241234596',network:'AirtelTigo',reference:'WEIRD-1'}});
+    assert.equal(r.status,502);
+    assert.equal(r.data.error.code,'unexpected_next_action');
+  }finally{global.fetch=realFetch;secrets._reset();}
+});

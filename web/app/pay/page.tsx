@@ -47,8 +47,17 @@ function PayInner(){
    body:JSON.stringify({amount:+amount,phone,network,
     ...(ref?{reference:ref}:{}),...(desc?{description:desc}:{})})});
   setBusy(false);
+  if(r.ok&&r.data.status==='checkout_required'&&r.data.checkoutUrl){
+   // Provider wants checkout completion (embedded/modal/redirect) — no
+   // phone prompt exists yet, so go there instead of waiting for one.
+   try{const u=new URL(r.data.checkoutUrl);
+    if(u.protocol==='https:'){window.location.href=u.toString();return;}}catch{}
+   setMsg('Payment provider sent an invalid checkout link — try again.');return;}
   if(r.ok)beginVerify(r.data,r.data.nextAction?.type==='submit_otp');
-  else setMsg(r.data.error?.message||r.data.error||'Payment failed — try again.');
+  else{const e=r.data.error||{};
+   setMsg((e.message||e||'Payment failed — try again.')
+    +(e.code?' ('+e.code+')':'')
+    +(e.retry_after_seconds?' Wait '+e.retry_after_seconds+'s.':''));}
  }
  async function submitCode(){
   if(busy||!intent)return;setBusy(true);setMsg('');
@@ -93,7 +102,8 @@ function PayInner(){
        <h2>Verifying payment</h2>
        <p>{needOtp?'Enter the code sent to your phone.'
          :'Approve the prompt on your phone.'}</p>
-       <p className="payChecking">Checking payment status…</p></>
+       <p className="payChecking">Checking payment status…</p>
+       {intent?.ussdFallback&&<p className="payChecking">No prompt? Dial {intent.ussdFallback}</p>}</>
      :<><div className="payIcon wait">!</div>
        <h2>Still confirming</h2>
        <p>Do not pay again. Check the status again.</p></>}

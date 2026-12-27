@@ -67,7 +67,11 @@ module.exports=async(req,res)=>{
   }
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
   const amount=v.amount(b.amount),phone=v.phone(b.phone),network=v.network(b.network||'MTN');
-  if(!amount)return res.status(400).json({error:'invalid amount'});
+  if(!amount)return res.status(400).json({error:{code:'invalid_amount',message:'Invalid amount'}});
+  // One Wallet Ghana cap (docs Limits): single payment max GH₵5,000.
+  // No payin minimum in docs — GH₵1.00 is explicitly supported.
+  if(amount>5000)return res.status(400).json({error:{code:'amount_above_maximum',
+    message:'Maximum single payment is GH₵5,000.00 — split it.'}});
   if(!phone)return res.status(400).json({error:'invalid Ghana MoMo phone number'});
   if(!network)return res.status(400).json({error:'network must be MTN, Telecel or AirtelTigo'});
   const ref=b.reference?v.reference(b.reference):('IP-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));
@@ -98,11 +102,38 @@ module.exports=async(req,res)=>{
     return res.status(503).json({status:'provider_not_configured',
       error:'Payments are not live yet — no prompt sent',
       amount,fee,net:Math.round((amount-fee)*100)/100,commissionDeducted:'immediately on credit'});
-  const r=await ow.createPayment({amountMinor:Math.round(amount*100),
-    network,phone,reference:payRef,description:'InstantPay deposit '+payRef});
-  if(!r.ok)return res.status(r.status).json(r.data);
+  let r;
+  try{r=await ow.createPayment({amountMinor:Math.round(amount*100),
+    network,phone,reference:payRef,description:'InstantPay deposit '+payRef});}
+  catch(e){console.log(JSON.stringify({tag:'[PAY]',event:'provider_unreachable',
+    reference:payRef,error:String(e&&e.message||e).slice(0,200)}));
+    return res.status(503).json({status:'provider_unreachable',error:{code:'provider_unreachable',
+      message:'Could not reach the payment provider — no prompt sent. Try again.'}});}
+  if(!r.ok){ // Surface the exact provider code+message; never silent.
+    const pe=r.data&&r.data.error;
+    const code=(pe&&pe.code)||r.data?.code||'provider_error';
+    const message=(pe&&pe.message)||r.data?.message||('Payment provider refused ('+r.status+') — no prompt sent.');
+    const retry=(pe&&pe.retry_after_seconds)??r.data?.retry_after_seconds;
+    console.log(JSON.stringify({tag:'[PAY]',event:'provider_error',reference:payRef,
+      providerStatus:r.status,code,message:String(message).slice(0,200)}));
+    return res.status(r.status).json({status:'provider_error',providerStatus:r.status,
+      error:{code,message,...(retry?{retry_after_seconds:retry}:{})}});}
   const d=r.data;
-  const out={status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',message:d.next_action?.type==='submit_otp'?'Enter the code sent to your phone.':'Approve the prompt on your phone.',
+  // Branch on next_action exactly (docs Step 3): only await_prompt means a
+  // prompt was sent. embedded/modal/redirect complete on checkout — claiming
+  // "approve the prompt" there leaves the customer waiting for nothing.
+  const na=d.next_action?.type;
+  const checkoutUrl=d.checkout_url||d.next_action?.url||null;
+  if(!['await_prompt','submit_otp','redirect','embedded','modal'].includes(na)){
+    console.log(JSON.stringify({tag:'[PAY]',event:'unexpected_next_action',
+      reference:payRef,nextAction:na||null,providerStatus:d.status||null}));
+    return res.status(502).json({status:'provider_error',error:{code:'unexpected_next_action',
+      message:'Payment provider returned an unexpected step ('+(na||d.status||'none')+') — no prompt sent. Try again.'}});}
+  const out={status:na==='submit_otp'?'otp_required':na==='await_prompt'?'prompt_sent':'checkout_required',
+    message:na==='submit_otp'?'Enter the code sent to your phone.'
+      :na==='await_prompt'?'Approve the prompt on your phone.':'Continue to complete payment.',
+    checkoutUrl:na==='await_prompt'||na==='submit_otp'?undefined:checkoutUrl,
+    ussdFallback:d.next_action?.ussdFallback||undefined,
     intentId:d.id,intentToken:intentToken(d.id),reference:d.reference||payRef,linkReference:linkOwner?ref:undefined,nextAction:d.next_action,
     amount,fee,net:Math.round((amount-fee)*100)/100,
     customerPays:d.amount/100,merchantAmount:d.merchant_amount/100,
