@@ -1,7 +1,11 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Card,Empty} from '@/components/ui';
+import {Empty} from '@/components/ui';
 import {api} from '@/lib/api';
+const fmt=(d:string)=>new Date(d).toLocaleString('en-GB',
+ {day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+const fmtDay=(d:string)=>new Date(d).toLocaleDateString('en-GB',
+ {day:'numeric',month:'short',year:'numeric'});
 export default function Page(){
  const [rows,setRows]=useState<any[]|null>(null);
  const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
@@ -19,21 +23,29 @@ export default function Page(){
    ?' approved — verified, payment links live.':' rejected.')});load();}
   else setMsg({ok:false,text:r.data.error||'Decision failed — sign in as admin again.'});}
  return(<>
-  <header className="mainhead"><div><h2>Applications</h2></div></header>
+  <header className="mainhead appHead"><div><h2>Applications</h2></div>
+   {rows&&rows.length>0&&<span className="pill pillWarn">{rows.length} pending</span>}</header>
   {msg&&<div className={msg.ok?'toast ok':'toast err'} role="status">{msg.text}</div>}
-  <Card>{rows===null?<p className="muted">Loading applications…</p>
-   :rows.length?<div className="tableWrap"><table className="tbl"><thead><tr>
-     <th>Business</th><th>Email</th><th>Ghana Card</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead>
-    <tbody>{rows.map(m=>(<tr key={m.id}><td>{m.businessName}</td><td>{m.email}</td>
-     <td>{m.verification.ghanaCardMasked||'Awaiting documents'}</td>
-     <td>{m.verification.submittedAt?new Date(m.verification.submittedAt).toLocaleString():'—'}{m.application?.review_due_at?<><br/><span className="muted">due {new Date(m.application.review_due_at).toLocaleDateString('en-GB')}</span></>:null}</td>
-     <td>{m.verification.status.replace(/_/g,' ')}</td>
-     <td><span className="rowActions">
-      <button className="btn btnXs" disabled={!!busy||m.verification.status!=='pending_review'}
+  {rows===null?<section className="card"><p className="muted">Loading applications…</p></section>
+   :rows.length?<div className="appList">{rows.map(m=>(
+    <article className="appCard" key={m.id}>
+     <div className="appTop">
+      <span className="appAvatar" aria-hidden="true">{(m.businessName||'?').trim().charAt(0).toUpperCase()}</span>
+      <div className="appWho"><strong>{m.businessName}</strong><span>{m.email}</span></div>
+      <span className="statusPill pillWarn">{m.verification.status.replace(/_/g,' ')}</span>
+     </div>
+     <dl className="appMeta">
+      <div><dt>Ghana Card</dt><dd>{m.verification.ghanaCardMasked||'Awaiting documents'}</dd></div>
+      <div><dt>Submitted</dt><dd>{m.verification.submittedAt?fmt(m.verification.submittedAt):'—'}</dd></div>
+      <div><dt>Decision due</dt><dd>{m.application?.review_due_at?fmtDay(m.application.review_due_at):'—'}</dd></div>
+     </dl>
+     <div className="appActions">
+      <button className="btn appBtn" disabled={!!busy||m.verification.status!=='pending_review'}
        title={m.verification.status!=='pending_review'?'Merchant must submit documents first':''}
        onClick={()=>decide(m,'approve')}>{busy===m.id+'approve'?'Approving…':'Approve'}</button>
-      <button className="btn danger btnXs" disabled={!!busy}
+      <button className="btn danger appBtn" disabled={!!busy}
        onClick={()=>decide(m,'reject')}>{busy===m.id+'reject'?'Rejecting…':'Reject'}</button>
-     </span></td></tr>))}</tbody></table></div>
-   :<Empty text="No applications awaiting review"/>}</Card></>);
+     </div>
+    </article>))}</div>
+   :<section className="card"><Empty text="No applications awaiting review"/></section>}</>);
 }
