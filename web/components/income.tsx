@@ -18,17 +18,14 @@ export function IncomeChart({title='Income (net of commission)'}:{title?:string}
  const innerW=W-padL-16,innerH=H-padB-padT;
  const step=innerW/labels.length;
  return(<Card title={title}>
-  <div className="devRow" style={{justifyContent:'space-between'}}>
-   <div>
-    <div style={{fontSize:'1.7rem',fontWeight:800,letterSpacing:'-.02em'}}>{total}</div>
-    <p className="muted" style={{margin:'4px 0 0'}}>Gross GH₵ 0.00 · Commission GH₵ 0.00 · Net GH₵ 0.00</p>
-   </div>
-   <div className="seg" role="tablist" aria-label="Income period">
+  <div className="incomeHead">
+   <div className="incomeTotal">{total}</div>
+   <div className="seg incomeSeg" role="tablist" aria-label="Income period">
     {(Object.keys(PERIODS) as Period[]).map(p=>(
      <button key={p} className={period===p?'segOn':''} onClick={()=>setPeriod(p)}>{p}</button>))}
    </div>
   </div>
-  <svg viewBox={`0 0 ${W} ${H}`} style={{width:'100%',height:'auto',marginTop:18}}
+  <svg viewBox={`0 0 ${W} ${H}`} className="incomeSvg"
    role="img" aria-label={`${period} income chart, no income yet`}>
    {[0,.25,.5,.75,1].map((f,i)=>{const y=padT+innerH*(1-f);return(
     <g key={i}>
@@ -45,9 +42,11 @@ export function IncomeChart({title='Income (net of commission)'}:{title?:string}
    <text x={padL+innerW/2} y={padT+innerH/2} textAnchor="middle"
     fontSize="13" fill="#98a2b3">No income yet — collections will chart here</text>
   </svg>
-  <div className="tableWrap"><table className="tbl"><thead><tr>
-   <th>Period</th><th>Gross</th><th>Commission</th><th>Net made</th></tr></thead>
-   <tbody><tr><td>{period}</td><td>GH₵ 0.00</td><td>GH₵ 0.00</td>
-   <td><strong>GH₵ 0.00</strong></td></tr></tbody></table></div>
+  <div className="incomeBreak">
+   <div><span>Period</span><b>{period}</b></div>
+   <div><span>Gross</span><b>GH₵ 0.00</b></div>
+   <div><span>Commission</span><b>GH₵ 0.00</b></div>
+   <div className="incomeNet"><span>Net made</span><b>GH₵ 0.00</b></div>
+  </div>
  </Card>);
 }
