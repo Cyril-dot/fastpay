@@ -1,0 +1,23 @@
+import Link from 'next/link';
+export const Logo=()=>(<Link href="/" className="brand"><img src="/logo.svg" alt=""/><span>Instant<em>Pay</em></span></Link>);
+export const Card=({title,children}:{title?:string;children:React.ReactNode})=>(
+ <section className="card">{title&&<h3>{title}</h3>}{children}</section>);
+export const Empty=({text}:{text:string})=>(<div className="empty">{text}</div>);
+export function Shell({title,sub,links,children,admin}:{title:string;sub?:string;
+ links:[string,string][];children:React.ReactNode;admin?:boolean}){
+ return(<div className="shell">
+  <aside className="side"><Logo/>
+   {admin&&<div className="badge">ADMIN CONSOLE</div>}
+   <nav>{links.map(([href,label])=>(<Link key={href} href={href}>{label}</Link>))}</nav>
+   <Link href={admin?'/admin/login':'/login'} className="signout">Sign out</Link>
+  </aside>
+  <main className="main"><header className="mainhead"><div><h1>{title}</h1>
+   {sub&&<p>{sub}</p>}</div></header>{children}</main>
+ </div>);
+}
+export const dashLinks:[string,string][]=[['/dashboard','Overview'],
+ ['/dashboard/transactions','Transactions'],['/dashboard/payment-links','Payment links'],
+ ['/dashboard/payouts','Payouts'],['/dashboard/developers','Developers'],
+ ['/dashboard/settings','Settings']];
+export const adminLinks:[string,string][]=[['/admin','Overview'],
+ ['/admin/settings','Settings'],['/admin/merchants','Merchants'],['/admin/payouts','Payouts']];

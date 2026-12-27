@@ -16,3 +16,11 @@ Built on the CediLink codebase (Next.js monorepo: `apps/web` + `packages/api, db
 
 ## Run
 Open `index.html` in a browser, or deploy the folder to Vercel as a static site.
+
+## Frontend (React / Next.js)
+Full React app in `web/` (Next.js App Router, TypeScript).
+- Vercel: set **Root Directory = `web`**
+- Vercel env: `BACKEND_URL=https://fastpay-ohhb.onrender.com`
+  (Next rewrites `/api/*` to the backend; change the var to move backend)
+- Local: `cd web && npm install && npm run dev`
+Backend stays at repo root (`server.js`, `api/`, `lib/`) on Render.
