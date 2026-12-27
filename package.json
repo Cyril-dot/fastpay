@@ -4,6 +4,11 @@
   "private": true,
   "description": "InstantPay MoMo payment gateway API",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/security.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

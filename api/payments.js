@@ -1,42 +1,62 @@
-// Deposit: One Wallet direct MoMo push. Commission deducted immediately
-// on credit (webhook/poll succeeded -> ledger net-only).
+// Deposit: One Wallet direct MoMo push. Server-side fee only; credit net once.
 const {payinFee}=require('../lib/store');
 const ow=require('../lib/onewallet');
 const ledger=require('../lib/ledger');
 const apikeys=require('../lib/apikeys');
+const secrets=require('../lib/secrets');
+const v=require('../lib/validate');
+const idem=new Map(); // Idempotency-Key/reference -> response (in-memory)
 module.exports=async(req,res)=>{
-  const bearer=(req.headers.authorization||'').replace('Bearer ','');
-  if(bearer&&!apikeys.verify(bearer))
-    return res.status(401).json({error:{code:'invalid_credentials',
+  const bearer=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
+  let keyRec=null;
+  if(bearer){
+    keyRec=apikeys.verify(bearer);
+    if(!keyRec)return res.status(401).json({error:{code:'invalid_credentials',
       message:'InstantPay key must look like ip_live_... or ip_test_...'}});
-  const {amount,phone,network,reference,otp,intentId}=req.body||{};
-  if(req.method==='POST'&&otp&&intentId){ // OTP step
-    const r=await ow.authorizeOtp(intentId,otp);
+    const pk=secrets.get('providerApiKey');
+    if(pk.startsWith('ok_live_')&&keyRec.mode!=='live')
+      return res.status(403).json({error:{code:'mode_mismatch',message:'Test key cannot use live provider'}});
+    if(pk.startsWith('ok_test_')&&keyRec.mode!=='test')
+      return res.status(403).json({error:{code:'mode_mismatch',message:'Live key cannot use test provider'}});
+  }
+  const b=req.body||{};
+  if(req.method==='POST'&&b.otp&&b.intentId){
+    if(!/^\d{4,8}$/.test(String(b.otp))||!v.reference(String(b.intentId).replace(/[^A-Za-z0-9_-]/g,'x')))
+      return res.status(400).json({error:'invalid otp or intentId'});
+    const r=await ow.authorizeOtp(b.intentId,String(b.otp));
     return res.status(r.status).json(r.data);
   }
-  if(req.method==='GET'&&intentId){ // confirm by re-query
-    const r=await ow.getPayment(intentId);
+  if(req.method==='GET'&&req.query?.intentId||req.method==='GET'&&b.intentId){
+    const r=await ow.getPayment(req.query?.intentId||b.intentId);
     if(r.ok&&r.data.status==='succeeded')
       ledger.creditDeposit({reference:r.data.reference,
-        amount:r.data.merchant_amount/100,phone,network});
+        amount:(r.data.merchant_amount??r.data.amount)/100});
     return res.status(r.status).json(r.data);
   }
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-  if(!amount||!phone)return res.status(400).json({error:'amount and phone required'});
-  const fee=payinFee(amount);
+  const amount=v.amount(b.amount),phone=v.phone(b.phone),network=v.network(b.network||'MTN');
+  if(!amount)return res.status(400).json({error:'invalid amount'});
+  if(!phone)return res.status(400).json({error:'invalid Ghana MoMo phone number'});
+  if(!network)return res.status(400).json({error:'network must be MTN, Telecel or AirtelTigo'});
+  const ref=b.reference?v.reference(b.reference):('IP-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));
+  if(!ref)return res.status(400).json({error:'invalid reference'});
+  const idemKey=req.headers['idempotency-key']||ref;
+  if(idem.has(idemKey))return res.json({...idem.get(idemKey),idempotentReplay:true});
+  const fee=payinFee(amount); // server-side only, client fee/net ignored
   if(!ow.configured())
     return res.status(503).json({status:'provider_not_configured',
       error:'One Wallet key not set in Admin Settings yet — no prompt sent',
-      amount,fee,net:amount-fee,commissionDeducted:'immediately on credit'});
-  const ref=reference||('IP-'+Date.now());
+      amount,fee,net:Math.round((amount-fee)*100)/100,commissionDeducted:'immediately on credit'});
   const r=await ow.createPayment({amountMinor:Math.round(amount*100),
     network,phone,reference:ref,description:'InstantPay deposit '+ref});
   if(!r.ok)return res.status(r.status).json(r.data);
   const d=r.data;
-  res.json({status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',
+  const out={status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',
     intentId:d.id,reference:d.reference,nextAction:d.next_action,
-    amount,fee,net:amount-fee,
+    amount,fee,net:Math.round((amount-fee)*100)/100,
     customerPays:d.amount/100,merchantAmount:d.merchant_amount/100,
     feeChargedToCustomer:d.fee_charged_to_customer/100,
-    commissionDeducted:'immediately on credit'});
+    commissionDeducted:'immediately on credit'};
+  idem.set(idemKey,out);
+  res.json(out);
 };

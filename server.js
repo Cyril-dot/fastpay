@@ -1,7 +1,8 @@
-// InstantPay service: ingress + API combined in one Railway service.
+// InstantPay service: ingress + API combined in one service.
 const http=require('http');
 const {ingress}=require('./lib/ingress');
 const {env,envReport}=require('./lib/env');
+const auth=require('./lib/auth');
 const routes={
   '/api/settings':require('./api/settings'),
   '/api/payments':require('./api/payments'),
@@ -12,21 +13,34 @@ const routes={
   '/api/keys':require('./api/keys'),
 };
 const server=http.createServer((req,res)=>{
-  res.json=o=>{res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+  res.json=o=>{if(!res.headersSent)res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
   res.status=c=>{res.statusCode=c;return res;};
   ingress(req,res,()=>{
-    const path=req.url.split('?')[0];
-    if(path==='/health'||path==='/')
-      return res.json({service:'instantpay',ingress:'ok',api:'ok',status:'ok',env:envReport()});
-    const handler=routes[path];
+    const u=new URL(req.url,'http://localhost');
+    req.query=Object.fromEntries(u.searchParams);
+    if(u.pathname==='/health'||u.pathname==='/')
+      return res.json({service:'instantpay',status:'ok'}); // no env details publicly
+    const handler=routes[u.pathname];
     if(!handler){res.statusCode=404;return res.json({error:'not found',requestId:req.requestId});}
-    let body='',size=0;
-    req.on('data',c=>{size+=c.length;if(size>1_000_000){req.destroy();}body+=c;});
+    let body='',size=0,tooBig=false;
+    req.on('data',c=>{size+=c.length;
+      if(size>262144){tooBig=true;return;} body+=c;});
     req.on('end',()=>{
-      try{req.body=body?JSON.parse(body):{};}catch{req.body={};}
-      Promise.resolve(handler(req,res)).catch(e=>{res.statusCode=500;res.json({error:e.message});});
+      if(tooBig){res.statusCode=413;return res.json({error:'body too large'});}
+      req.rawBody=body;
+      try{req.body=body?JSON.parse(body):{};}
+      catch{res.statusCode=400;return res.json({error:'invalid JSON'});}
+      Promise.resolve(handler(req,res)).catch(e=>{
+        console.error('handler error',req.requestId,e.message); // log detail, leak none
+        if(!res.headersSent){res.statusCode=500;res.json({error:'internal error',requestId:req.requestId});}});
     });
   });
 });
-const port=env.port;
-server.listen(port,()=>{console.log('InstantPay ingress+API listening on',port);console.log('Env:',envReport());});
+server.headersTimeout=15000;server.requestTimeout=30000;
+if(require.main===module){
+  server.listen(env.port,()=>{console.log('InstantPay ingress+API listening on',env.port);
+    console.log('Env:',envReport());
+    if(auth.usingDefaultPassword)
+      console.warn('WARNING: default admin password in use — set ADMIN_PASSWORD on Render NOW');});
+}
+module.exports=server;

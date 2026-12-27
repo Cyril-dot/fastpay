@@ -11,14 +11,23 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
    <nav>{links.map(([href,label])=>(<Link key={href} href={href}>{label}</Link>))}</nav>
    <Link href={admin?'/admin/login':'/login'} className="signout">Sign out</Link>
   </aside>
-  <main className="main"><header className="mainhead"><div><h1>{title}</h1>
+  <main className="main">
+   <div className="topTools">
+    <input className="inp searchInp" placeholder="Search payments, customers, references" aria-label="Search"/>
+    <span className="modePill">Test mode</span>
+    <Link href={admin?'/admin':'/dashboard'} className="toolBtn" aria-label="Notifications">Notifications</Link>
+    <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>
+   </div>
+   <header className="mainhead"><div><h1>{title}</h1>
    {sub&&<p>{sub}</p>}</div></header>{children}</main>
  </div>);
 }
 export const dashLinks:[string,string][]=[['/dashboard','Overview'],
  ['/dashboard/transactions','Transactions'],['/dashboard/payment-links','Payment links'],
- ['/dashboard/payouts','Payouts'],['/dashboard/developers','Developers'],
- ['/dashboard/settings','Settings']];
+ ['/dashboard/invoices','Invoices'],['/dashboard/customers','Customers'],
+ ['/dashboard/balances','Balances'],['/dashboard/payouts','Payouts'],
+ ['/dashboard/developers','Developers'],['/dashboard/verification','Verification'],
+ ['/dashboard/team','Team'],['/dashboard/settings','Settings']];
 export const adminLinks:[string,string][]=[['/admin','Overview'],
  ['/admin/settings','Settings'],['/admin/merchants','Merchants'],['/admin/payouts','Payouts']];
 

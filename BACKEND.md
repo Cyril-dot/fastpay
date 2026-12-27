@@ -61,3 +61,11 @@ health check `/health`. Set env vars on Railway:
 ADMIN_KEY, WEBHOOK_SECRET, PROVIDER_API_KEY, PROVIDER_SECRET, DATABASE_URL,
 CORS_ORIGIN=https://instantpay-flame-sigma.vercel.app
 Frontend points at the Railway domain for /api/* once live.
+
+## Security (27 Dec 2026 hardening)
+- Admin token HMAC-signed, 12h expiry; login lockout 5 fails/15min; set ADMIN_PASSWORD (default warns loudly).
+- ip_live_/ip_test_ keys SHA-256 hashed at rest, shown once, mode-enforced vs provider key, revocable (DELETE /api/keys).
+- Payouts require admin token or ip_ key. Payments validated (amount/phone/network/reference), idempotent by reference/Idempotency-Key, server-side fees only.
+- Webhook: One Wallet Ed25519 verified (kid lookup, 300s replay window) or HMAC x-signature over raw body; unsigned rejected when provider/secret configured; dedupe on event id; credit from re-queried provider merchant_amount, net once.
+- Ingress per-route rate limits, strict CORS to CORS_ORIGIN, HSTS/nosniff/frame-deny/CSP, 256KB body cap, generic 500s, no env in /health, SSRF-guarded secret URLs.
+- Tests: `npm test` (tests/security.test.js).

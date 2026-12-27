@@ -6,7 +6,11 @@ module.exports=(req,res)=>{
   if(req.method==='POST'){
     const mode=(req.body||{}).mode==='test'?'test':'live';
     return res.json({key:apikeys.issue(mode),mode,
-      note:'Copy now — shown once. Use as Authorization: Bearer ip_...'});
+      note:'Copy now — shown once, stored hashed. Use as Authorization: Bearer ip_...'});
+  }
+  if(req.method==='DELETE'){
+    const n=apikeys.revoke(req.body||{});
+    return res.json({revoked:n});
   }
   res.status(405).json({error:'method not allowed'});
 };
