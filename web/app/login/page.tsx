@@ -24,9 +24,9 @@ export default function Login(){
    <div className="authRow">
     <label className="checkRow" style={{padding:0}}>
      <input type="checkbox" defaultChecked/> Remember me</label>
-    <a href="#" className="authLink" onClick={e=>{e.preventDefault();
+    <button type="button" className="authLink" onClick={e=>{e.preventDefault();
      setMsg('Password reset arrives with merchant accounts — contact InstantPay support.');}}>
-     Forgot password?</a>
+     Forgot password?</button>
    </div>
    <button className="btn authBtn" disabled={busy}>
     {busy?'Signing in…':'Sign in'}</button>

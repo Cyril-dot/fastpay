@@ -6,19 +6,19 @@ const NETS=[['MTN','mtn','MTN MoMo'],['Telecel','telecel','Telecel Cash'],['Airt
 export default function Pay(){
  const [network,setNetwork]=useState('MTN');
  const [phone,setPhone]=useState('');const [amount,setAmount]=useState('');
- const [otp,setOtp]=useState('');const [intentId,setIntentId]=useState('');
+ const [otp,setOtp]=useState('');const [intentId,setIntentId]=useState('');const [intentToken,setIntentToken]=useState('');
  const [msg,setMsg]=useState('');
  async function pay(){
   const r=await api('/api/payments',{method:'POST',
    body:JSON.stringify({amount:+amount,phone,network})});
-  if(r.data.status==='otp_required'){setIntentId(r.data.intentId);
+  if(r.data.status==='otp_required'){setIntentId(r.data.intentId);setIntentToken(r.data.intentToken||'');
    setMsg('Enter the code sent to your phone.');}
   else if(r.ok)setMsg('Approve the prompt on your phone.');
   else setMsg(r.data.error?.message||r.data.error||'Payment failed');
  }
  async function submitOtp(){
   const r=await api('/api/payments',{method:'POST',
-   body:JSON.stringify({otp,intentId})});
+   body:JSON.stringify({otp,intentId,intentToken})});
   setMsg(r.ok?'Approve the prompt on your phone.':
    (r.data.error?.message||'Code rejected'));
  }

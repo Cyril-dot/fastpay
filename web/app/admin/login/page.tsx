@@ -28,9 +28,9 @@ export default function AdminLogin(){
     onChange={e=>setEmail(e.target.value)}/></label>
    <PasswordField value={password} onChange={setPassword}/>
    <div className="authRow"><span/>
-    <a href="#" className="authLink" onClick={e=>{e.preventDefault();
+    <button type="button" className="authLink" onClick={e=>{e.preventDefault();
      setMsg('Admin password is set on the backend — change ADMIN_PASSWORD on Render.');}}>
-     Forgot password?</a>
+     Forgot password?</button>
    </div>
    <button className="btn authBtn" disabled={busy}>
     {busy?'Signing in…':'Sign in to admin console'}</button>

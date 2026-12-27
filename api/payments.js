@@ -5,7 +5,10 @@ const ledger=require('../lib/ledger');
 const apikeys=require('../lib/apikeys');
 const secrets=require('../lib/secrets');
 const v=require('../lib/validate');
-const idem=new Map(); // Idempotency-Key/reference -> response (in-memory)
+const auth=require('../lib/auth');const crypto=require('crypto');
+const idem=new Map();const phoneHits=new Map();
+const intentToken=id=>crypto.createHmac('sha256',auth.TOKEN_SECRET).update('intent:'+id).digest('base64url');
+const intentOk=(id,t)=>{try{return crypto.timingSafeEqual(Buffer.from(intentToken(id)),Buffer.from(String(t||'')));}catch{return false;}}; // Idempotency-Key/reference -> response (in-memory)
 module.exports=async(req,res)=>{
   const bearer=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
   let keyRec=null;
@@ -20,13 +23,18 @@ module.exports=async(req,res)=>{
       return res.status(403).json({error:{code:'mode_mismatch',message:'Live key cannot use test provider'}});
   }
   const b=req.body||{};
+  const authed=!!keyRec||auth.isAdmin(req);
   if(req.method==='POST'&&b.otp&&b.intentId){
+    if(!authed&&!intentOk(b.intentId,b.intentToken))
+      return res.status(401).json({error:'intent token required'});
     if(!/^\d{4,8}$/.test(String(b.otp))||!v.reference(String(b.intentId).replace(/[^A-Za-z0-9_-]/g,'x')))
       return res.status(400).json({error:'invalid otp or intentId'});
     const r=await ow.authorizeOtp(b.intentId,String(b.otp));
     return res.status(r.status).json(r.data);
   }
-  if(req.method==='GET'&&req.query?.intentId||req.method==='GET'&&b.intentId){
+  if(req.method==='GET'&&(req.query?.intentId||b.intentId)){
+    if(!authed&&!intentOk(req.query?.intentId||b.intentId,req.query?.intentToken||b.intentToken))
+      return res.status(401).json({error:'intent token required'});
     const r=await ow.getPayment(req.query?.intentId||b.intentId);
     if(r.ok&&r.data.status==='succeeded')
       ledger.creditDeposit({reference:r.data.reference,
@@ -42,6 +50,9 @@ module.exports=async(req,res)=>{
   if(!ref)return res.status(400).json({error:'invalid reference'});
   const idemKey=req.headers['idempotency-key']||ref;
   if(idem.has(idemKey))return res.json({...idem.get(idemKey),idempotentReplay:true});
+  const now=Date.now(),ph=(phoneHits.get(phone)||[]).filter(t=>now-t<60000);
+  if(ph.length>=5)return res.status(429).json({error:'too many prompts to this number — wait a minute'});
+  ph.push(now);phoneHits.set(phone,ph);
   const fee=payinFee(amount); // server-side only, client fee/net ignored
   if(!ow.configured())
     return res.status(503).json({status:'provider_not_configured',
@@ -52,7 +63,7 @@ module.exports=async(req,res)=>{
   if(!r.ok)return res.status(r.status).json(r.data);
   const d=r.data;
   const out={status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',
-    intentId:d.id,reference:d.reference,nextAction:d.next_action,
+    intentId:d.id,intentToken:intentToken(d.id),reference:d.reference,nextAction:d.next_action,
     amount,fee,net:Math.round((amount-fee)*100)/100,
     customerPays:d.amount/100,merchantAmount:d.merchant_amount/100,
     feeChargedToCustomer:d.fee_charged_to_customer/100,

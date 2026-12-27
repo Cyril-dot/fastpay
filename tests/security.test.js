@@ -107,3 +107,26 @@ test('login lockout after 5 failures',async()=>{
   const r=await call('/api/admin/login',{method:'POST',headers:{'x-forwarded-for':'9.9.9.9'},
     body:{email:'lock@test.gh',password:'wrong'}});
   assert.equal(r.status,429);});
+
+test('AUTH MATRIX: every protected route unauthenticated = 401',async()=>{
+  const cases=[
+    ['GET','/api/secrets'],['PUT','/api/secrets'],['GET','/api/keys'],
+    ['POST','/api/keys'],['DELETE','/api/keys'],['PUT','/api/settings'],
+    ['GET','/api/payouts'],['POST','/api/payouts'],
+    ['GET','/api/payments?intentId=pi_123'],
+  ];
+  for(const [m,p] of cases){
+    const r=await call(p,{method:m,body:m==='GET'?undefined:{}});
+    assert.equal(r.status,401,m+' '+p+' got '+r.status);}
+  // OTP without intent token
+  assert.equal((await call('/api/payments',{method:'POST',
+    body:{otp:'123456',intentId:'pi_123'}})).status,401);
+  // forged admin token / forged ip key
+  assert.equal((await call('/api/secrets',{headers:{'x-admin-token':'x.y'}})).status,401);
+  assert.equal((await call('/api/payouts',{headers:{Authorization:'Bearer ip_live_'+'a'.repeat(48)}})).status,401);
+  // public routes stay public but leak nothing sensitive
+  const s=await call('/api/settings');assert.equal(s.status,200);
+  assert.equal(s.data.merchantCommissions,undefined);
+  assert.equal((await call('/nope')).status,404);
+  assert.equal((await call('/api/keys',{method:'PATCH',headers:{'x-admin-token':token}})).status,405);
+});
