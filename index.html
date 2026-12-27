@@ -1125,6 +1125,11 @@ const FP_API_BASE='';
     <p style="color:#475467;line-height:1.65">We POST signed events to your webhook URL. Verify the <code>x-signature</code> header: HMAC-SHA256 of the raw body with your webhook secret. Credit only on verified <code>successful</code> status, exact amount and reference — once.</p>
     <pre>{ "type": "payment", "reference": "ORDER-8841",
   "status": "successful", "amount": 450 }</pre></div>
+  <div class="doccard"><h3>One Wallet rail — fully integrated</h3>
+    <p style="color:#475467;line-height:1.8">Collections and payouts run on the One Wallet API v1
+    (<code>https://www.onenwallet.com/v1</code>). Secret key set in Admin Settings.
+    Direct MoMo prompt, OTP step when asked, confirm by webhook or re-query,
+    deposit commission deducted immediately on credit — merchant gets net only.</p></div>
   <div class="doccard"><h3>Integration in 3 steps</h3>
     <p style="color:#475467;line-height:1.8">1. Create a payment with <code>POST /api/payments</code><br>
     2. Customer approves the MoMo prompt<br>
