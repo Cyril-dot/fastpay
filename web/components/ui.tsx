@@ -6,7 +6,7 @@ export const Empty=({text}:{text:string})=>(<div className="empty">{text}</div>)
 export function Shell({title,sub,links,children,admin}:{title:string;sub?:string;
  links:[string,string][];children:React.ReactNode;admin?:boolean}){
  return(<div className="shell">
-  <aside className="side"><Logo/>
+  <aside className="side"><div className="sideTop"><Logo/><Link href={admin?'/admin/login':'/login'} className="signoutMobile">Sign out</Link></div>
    {admin&&<div className="badge">ADMIN CONSOLE</div>}
    <nav>{links.map(([href,label])=>(<Link key={href} href={href}>{label}</Link>))}</nav>
    <Link href={admin?'/admin/login':'/login'} className="signout">Sign out</Link>

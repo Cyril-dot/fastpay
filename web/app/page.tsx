@@ -34,23 +34,18 @@ export default function Home(){
    </div>
    <div className="heroVisual">
     <div className="mock">
-     <div className="mockRow"><span><span className="dot"/>Available balance</span><b>GH₵ 0.00</b></div>
+     <div className="mockHead"><span className="dot"/>Merchant dashboard</div>
+     <div className="mockBalance"><span>Available balance</span><b>GH₵ 0.00</b></div>
      <div className="mockRow"><span>Pending settlement</span><b>GH₵ 0.00</b></div>
      <div className="mockRow"><span>Deposit commission</span><b>{s?s.payinCommissionPct+'%':'—'}</b></div>
-     <div className="mockRow" style={{border:0}}><span>Settlement</span><b>{s?s.settlement:'—'}</b></div>
+     <div className="mockRow"><span>Settlement</span><b>{s?s.settlement:'—'}</b></div>
+     <div className="mockNetworks">
+      {[['MTN','MTN MoMo'],['Telecel','Telecel Cash'],['AirtelTigo','AirtelTigo Money']]
+       .map(([n,label])=>(<div className="mockNet" key={n}><NetworkBadge net={n}/><span>{label}</span></div>))}
+     </div>
     </div>
-    <div className="phone"><div className="phoneIn">
-     <NetworkBadge net="MTN"/>
-     <p style={{fontWeight:800,margin:'14px 0 4px'}}>Approve payment</p>
-     <p className="muted" style={{margin:0}}>Enter your MoMo PIN to approve.<br/>Prompt sent by InstantPay.</p>
-     <p><span className="btn" style={{padding:'10px 26px'}}>Approve</span></p>
-    </div></div>
    </div>
   </div>
-   <div className="wrap networks">
-    {[['MTN','MTN MoMo'],['Telecel','Telecel Cash'],['AirtelTigo','AirtelTigo Money']]
-     .map(([n,label])=>(<div className="network" key={n}><NetworkBadge net={n}/><span>{label}</span></div>))}
-   </div>
   </div>
   <section className="block wrap" id="products"><h2>Everything you need to get paid</h2>
    <div className="grid">{PRODUCTS.map(([d,t,desc])=>(
