@@ -6,6 +6,7 @@ const apikeys=require('../lib/apikeys');
 const secrets=require('../lib/secrets');
 const v=require('../lib/validate');
 const auth=require('../lib/auth');const crypto=require('crypto');
+const D=require('../lib/data');
 const idem=new Map();const phoneHits=new Map();
 const intentToken=id=>crypto.createHmac('sha256',auth.TOKEN_SECRET).update('intent:'+id).digest('base64url');
 const intentOk=(id,t)=>{try{return crypto.timingSafeEqual(Buffer.from(intentToken(id)),Buffer.from(String(t||'')));}catch{return false;}}; // Idempotency-Key/reference -> response (in-memory)
@@ -37,7 +38,8 @@ module.exports=async(req,res)=>{
       return res.status(401).json({error:'intent token required'});
     const r=await ow.getPayment(req.query?.intentId||b.intentId);
     if(r.ok&&r.data.status==='succeeded')
-      ledger.creditDeposit({reference:r.data.reference,
+      ledger.creditDeposit({reference:r.data.reference,phone:r.data.phone,network:r.data.network,
+        merchantId:D.paymentOwners.get(r.data.reference)||keyRec?.merchantId||null,
         amount:(r.data.merchant_amount??r.data.amount)/100});
     return res.status(r.status).json(r.data);
   }
@@ -53,7 +55,8 @@ module.exports=async(req,res)=>{
   const now=Date.now(),ph=(phoneHits.get(phone)||[]).filter(t=>now-t<60000);
   if(ph.length>=5)return res.status(429).json({error:'too many prompts to this number — wait a minute'});
   ph.push(now);phoneHits.set(phone,ph);
-  const fee=payinFee(amount); // server-side only, client fee/net ignored
+  const merchantId=keyRec?.merchantId||D.paymentOwners.get(ref)||null;
+  const fee=payinFee(amount,merchantId); // server-side only, client fee/net ignored
   if(!gateway().enabled)
     return res.status(503).json({status:'provider_disabled',
       error:'Payments are temporarily unavailable — no prompt sent',amount,fee,
@@ -72,6 +75,7 @@ module.exports=async(req,res)=>{
     customerPays:d.amount/100,merchantAmount:d.merchant_amount/100,
     feeChargedToCustomer:d.fee_charged_to_customer/100,
     commissionDeducted:'immediately on credit'};
+  if(merchantId)D.paymentOwners.set(ref,merchantId);
   idem.set(idemKey,out);
   res.json(out);
 };

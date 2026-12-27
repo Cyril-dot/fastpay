@@ -16,32 +16,40 @@ export default function Developers(){
  const [copied,setCopied]=useState('');
 
  useEffect(()=>{
-  setHookUrl(localStorage.getItem('ip_webhook_url')||'');
+  api('/api/auth/me').then(r=>r.ok&&setHookUrl(r.data.merchant.webhookUrl||''));
   loadKeys();
  },[]);
  async function loadKeys(){
   const r=await api('/api/keys');
   if(r.ok)setKeys(r.data.keys||[]);
-  else{setKeys([]);setMsg('Keys are issued by InstantPay admin — sign in as admin to create and list keys here.');}
+  else{setKeys([]);setMsg('Could not load keys — sign in again.');}
  }
  async function createKey(){
   setBusy(true);setNewKey('');
   const r=await api('/api/keys',{method:'POST',body:JSON.stringify({mode})});
   setBusy(false);
   if(r.ok){setNewKey(r.data.key);setMsg('');loadKeys();}
-  else setMsg(r.status===401
-   ?'Admin login required to create keys. Sign in at Admin, then come back — your key will be created here.'
+  else setMsg(r.status===401?'Sign in again to create keys.'
    :r.status>=500?'Backend unreachable right now — check connection and try again.':'Could not create key: '+(r.data.error||r.status));
  }
  async function copy(text:string,label:string){
   try{await navigator.clipboard.writeText(text);setCopied(label);
    setTimeout(()=>setCopied(''),2000);}catch{setMsg('Copy failed — select and copy manually.');}
  }
- function saveHook(){
-  localStorage.setItem('ip_webhook_url',hookUrl.trim());
-  setMsg(hookUrl.trim()?'Webhook URL saved on this device. Register it with InstantPay admin to receive live events.'
-   :'Webhook URL cleared.');
+ async function saveHook(){
+  const r=await api('/api/auth/profile',{method:'PUT',
+   body:JSON.stringify({webhookUrl:hookUrl.trim()})});
+  setMsg(r.ok?(hookUrl.trim()?'Webhook URL saved to your account.':'Webhook URL cleared.')
+   :(r.data.error||'Could not save webhook URL'));
  }
+ async function revoke(k:KeyRow){
+  const last4=k.key.slice(-4);
+  const r=await api('/api/keys',{method:'DELETE',body:JSON.stringify({last4,mode:k.mode})});
+  setMsg(r.ok?'Key revoked.':(r.data.error||'Could not revoke key'));loadKeys();}
+ async function testHook(){
+  const r=await api('/api/webhooks/test',{method:'POST',body:'{}'});
+  setMsg(r.ok?'Test event sent — your endpoint returned '+r.data.status+'.'
+   :(r.data.error||'Test event failed'));}
 
  const base='https://fastpay-flame-sigma.vercel.app';
  const curl=`curl -X POST ${base}/api/payments \\
@@ -100,12 +108,11 @@ const payment = await res.json();
        <td><span className={k.mode==='live'?'pillLive':'pillTest'}>{k.mode}</span></td>
        <td>{new Date(k.createdAt).toLocaleDateString()}</td>
        <td>{k.revoked?'Revoked':'Active'}</td>
-       <td><button className="btn ghost btnSm" disabled
-         title="Revocation is handled by InstantPay admin">Revoke</button></td>
+       <td>{!k.revoked&&<button className="btn danger btnSm"
+         onClick={()=>revoke(k)}>Revoke</button>}</td>
       </tr>))}</tbody></table></div>}
    <p className="muted" style={{marginTop:10}}>Lost or leaked a key? Create a new one,
-    switch your server over, then ask InstantPay admin to revoke the old key —
-    revocation is admin-handled, so a leaked key can be killed even if you are locked out.</p>
+    switch your server over, then revoke the old key here immediately.</p>
   </Card>
 
   <Card title="Webhooks">
@@ -117,13 +124,11 @@ const payment = await res.json();
      value={hookUrl} onChange={e=>setHookUrl(e.target.value)}/></label>
    <div className="devRow" style={{marginTop:14}}>
     <button className="btn" onClick={saveHook}>Save webhook URL</button>
-    <button className="btn ghost" disabled
-     title="Test events are sent by InstantPay admin">Send test event</button>
+    <button className="btn ghost" onClick={testHook}>Send test event</button>
    </div>
-   <p className="muted" style={{marginTop:12}}>Signing secret: <code>whsec_••••••••</code> —
-    set by InstantPay admin in Admin Settings and shared with you securely.
-    Test events are admin-sent for now; your endpoint must return 200 fast and
-    dedupe on the event reference.</p>
+   <p className="muted" style={{marginTop:12}}>Events are signed with
+    <code> x-signature</code> (HMAC). Your endpoint must return 200 fast and
+    dedupe on the event reference. Send a test event above to check your URL.</p>
    <pre>{`POST /webhooks/instantpay
 { "type": "payment_intent.succeeded",
   "data": { "reference": "order-4471",

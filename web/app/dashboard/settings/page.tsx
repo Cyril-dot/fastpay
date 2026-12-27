@@ -1,21 +1,36 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Card} from '@/components/ui';
+import {api} from '@/lib/api';
 export default function Settings(){
- const [msg,setMsg]=useState('');
- const [f,setF]=useState({business:'',email:'',phone:'',network:'MTN',payoutPhone:'',
+ const [msg,setMsg]=useState('');const [err,setErr]=useState(false);
+ const [f,setF]=useState({businessName:'',email:'',phone:'',network:'MTN',payoutPhone:'',
   payoutName:'',notifyEmail:true,notifySms:false,notifyPayout:true});
- useEffect(()=>{try{const s=localStorage.getItem('ip_settings');
-  if(s)setF({...f,...JSON.parse(s)});}catch{}},[]);
+ const [pw,setPw]=useState({currentPassword:'',newPassword:''});
+ const [closePw,setClosePw]=useState('');
+ useEffect(()=>{api('/api/auth/me').then(r=>{if(r.ok){const m=r.data.merchant;
+  setF({businessName:m.businessName,email:m.email,phone:m.phone,network:m.network,
+   payoutPhone:m.payoutPhone,payoutName:m.payoutName,notifyEmail:m.notifications.email,
+   notifySms:m.notifications.sms,notifyPayout:m.notifications.payout});}
+  else{setErr(true);setMsg('Could not load your account.');}});},[]);
  const set=(k:string)=>(e:any)=>setF({...f,[k]:e.target.type==='checkbox'?e.target.checked:e.target.value});
- function save(){localStorage.setItem('ip_settings',JSON.stringify(f));
-  setMsg('Saved on this device — business profile syncs when merchant accounts go live.');}
+ async function save(){const r=await api('/api/auth/profile',{method:'PUT',body:JSON.stringify({
+   businessName:f.businessName,phone:f.phone,network:f.network,payoutPhone:f.payoutPhone,
+   payoutName:f.payoutName,notifications:{email:f.notifyEmail,sms:f.notifySms,payout:f.notifyPayout}})});
+  setErr(!r.ok);setMsg(r.ok?'Saved to your InstantPay account.':(r.data.error||'Save failed'));}
+ async function changePw(){const r=await api('/api/auth/password',{method:'POST',body:JSON.stringify(pw)});
+  setErr(!r.ok);setMsg(r.ok?'Password changed.':(r.data.error||'Could not change password'));
+  if(r.ok)setPw({currentPassword:'',newPassword:''});}
+ async function close(){const r=await api('/api/auth/close',{method:'POST',
+   body:JSON.stringify({password:closePw})});
+  setErr(!r.ok);setMsg(r.ok?'Closure requested — admin will settle money in flight first.'
+   :(r.data.error||'Could not request closure'));}
  return(<>
-  {msg&&<div className="toast">{msg}</div>}
+  {msg&&<div className={err?'toast err':'toast'}>{msg}</div>}
   <Card title="Business profile">
    <div className="setgrid">
-    <label>Business name<input className="inp" value={f.business} onChange={set('business')} placeholder="Your business"/></label>
-    <label>Business email<input className="inp" type="email" value={f.email} onChange={set('email')} placeholder="you@business.example"/></label>
+    <label>Business name<input className="inp" value={f.businessName} onChange={set('businessName')}/></label>
+    <label>Business email<input className="inp" type="email" value={f.email} disabled/></label>
     <label>Business phone<input className="inp" value={f.phone} onChange={set('phone')} placeholder="0244123456"/></label>
    </div>
    <button className="btn" style={{marginTop:16}} onClick={save}>Save profile</button>
@@ -38,19 +53,20 @@ export default function Settings(){
    <button className="btn" style={{marginTop:16}} onClick={save}>Save notifications</button>
   </Card>
   <Card title="Security">
-   <p className="muted">Password changes and two-factor authentication arrive with
-    merchant accounts. Until then, keep your API keys server-side and never share
-    your admin login.</p>
    <div className="setgrid">
-    <label>Current password<input className="inp" type="password" disabled placeholder="Available with merchant accounts"/></label>
-    <label>New password<input className="inp" type="password" disabled placeholder="Available with merchant accounts"/></label>
+    <label>Current password<input className="inp" type="password" value={pw.currentPassword}
+     onChange={e=>setPw({...pw,currentPassword:e.target.value})} autoComplete="current-password"/></label>
+    <label>New password<input className="inp" type="password" value={pw.newPassword}
+     onChange={e=>setPw({...pw,newPassword:e.target.value})} autoComplete="new-password"/></label>
    </div>
-   <button className="btn ghost" style={{marginTop:16}} disabled>Change password</button>
+   <button className="btn" style={{marginTop:16}} onClick={changePw}>Change password</button>
   </Card>
   <Card title="Danger zone">
    <p className="muted">Closing your InstantPay account stops all collections and
-    payouts. This is handled by InstantPay admin so money in flight is settled first.</p>
-   <button className="btn danger" disabled>Request account closure</button>
+    payouts. Admin settles money in flight first. Confirm with your password.</p>
+   <label>Password<input className="inp" type="password" value={closePw}
+    onChange={e=>setClosePw(e.target.value)} autoComplete="current-password"/></label>
+   <button className="btn danger" style={{marginTop:16}} onClick={close}>Request account closure</button>
   </Card>
  </>);
 }

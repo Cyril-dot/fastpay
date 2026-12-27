@@ -5,6 +5,7 @@ const crypto=require('crypto');
 const secrets=require('../lib/secrets');
 const ledger=require('../lib/ledger');
 const ow=require('../lib/onewallet');
+const D=require('../lib/data');
 const seen=new Set(); // event ids processed (in-memory; DB later)
 let keyCache={at:0,keys:new Map()};
 async function loadKeys(){
@@ -54,7 +55,13 @@ module.exports=async(req,res)=>{
     }else{amount=(event.data.merchant_amount??event.data.amount)/100;reference=event.data.reference;}
     if(!reference||!Number.isFinite(amount)||amount<=0)
       return res.status(400).json({error:'invalid event amount/reference'});
-    credit=ledger.creditDeposit({reference,amount});
+    const merchantId=D.paymentOwners.get(reference)||null;
+    credit=ledger.creditDeposit({reference,amount,merchantId,
+      phone:event.data.phone,network:event.data.network});
+    const inv=D.invoices.find(i=>i.ref===reference);
+    if(inv)inv.status='paid';
+    if(merchantId&&credit&&!credit.duplicate)
+      D.notify(merchantId,'Payment received','GH₵ '+credit.net+' net · '+reference);
   }
   if(eventId)seen.add(eventId);
   console.log(JSON.stringify({webhook:event.type||'payment',verified}));

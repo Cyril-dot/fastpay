@@ -625,3 +625,13 @@ body,p,li,td,th{text-align:left;letter-spacing:normal;word-spacing:normal}
 .stat .k,.stat .v{overflow-wrap:anywhere}
 @media(max-width:380px){.stat .k{letter-spacing:.04em}}
 .netpick button{font-size:.8rem;line-height:1.25;overflow-wrap:normal;word-break:keep-all;padding:12px 4px}
+
+.searchWrap{position:relative;flex:1;max-width:420px}
+.searchResults{position:absolute;top:calc(100% + 6px);left:0;right:0;background:#fff;border:1px solid #eaecf0;border-radius:12px;box-shadow:0 16px 40px rgba(16,24,40,.14);z-index:60;padding:6px}
+.searchResults a{display:block;padding:10px 12px;border-radius:8px;color:#101828;text-decoration:none}
+.searchResults a:hover{background:#f4f3ff}
+.notesPanel{position:fixed;top:64px;right:16px;width:min(360px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #eaecf0;border-radius:16px;box-shadow:0 20px 50px rgba(16,24,40,.18);z-index:80;padding:16px}
+.noteRow{padding:10px 0;border-bottom:1px solid #f2f4f7}
+.noteRow p{margin:2px 0}
+.iconBtn{position:relative}
+.noteDot{position:absolute;top:-4px;right:-4px;background:#5b21b6;color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:99px;display:grid;place-items:center;padding:0 4px}

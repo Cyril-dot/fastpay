@@ -1,25 +1,23 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Card,Empty} from '@/components/ui';
-type Link={amount:string;desc:string;ref:string;url:string;created:string};
+import {api} from '@/lib/api';
+type Link={amount:number;desc:string;ref:string;url:string;createdAt:string};
 export default function Links(){
  const [amount,setAmount]=useState('');const [desc,setDesc]=useState('');
  const [links,setLinks]=useState<Link[]>([]);const [copied,setCopied]=useState('');
  const [msg,setMsg]=useState('');
- useEffect(()=>{try{setLinks(JSON.parse(localStorage.getItem('ip_links')||'[]'));}catch{}},[]);
- function create(){
-  if(!amount||+amount<=0){setMsg('Enter an amount first.');return;}
-  const ref='IP-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
-  const url=location.origin+'/pay?amount='+encodeURIComponent(amount)
-   +'&ref='+encodeURIComponent(ref)
-   +(desc.trim()?'&desc='+encodeURIComponent(desc.trim()):'');
-  const next=[{amount,desc:desc.trim(),ref,url,created:new Date().toISOString()},...links];
-  setLinks(next);localStorage.setItem('ip_links',JSON.stringify(next));
-  setMsg('Payment link created — share it, customer pays by MoMo prompt.');
- }
- function copy(url:string){navigator.clipboard?.writeText(url);setCopied(url);}
- function remove(ref:string){const next=links.filter(l=>l.ref!==ref);
-  setLinks(next);localStorage.setItem('ip_links',JSON.stringify(next));}
+ const load=()=>api('/api/payment-links').then(r=>r.ok&&setLinks(r.data.links||[]));
+ useEffect(()=>{load();},[]);
+ async function create(){
+  const r=await api('/api/payment-links',{method:'POST',
+   body:JSON.stringify({amount:+amount,desc})});
+  if(r.ok){setMsg('Payment link created — share it, customer pays by MoMo prompt.');
+   setAmount('');setDesc('');load();}
+  else setMsg(r.data.error||'Could not create link');}
+ function copy(url:string){navigator.clipboard?.writeText(location.origin+url);setCopied(url);}
+ async function remove(ref:string){
+  await api('/api/payment-links',{method:'DELETE',body:JSON.stringify({ref})});load();}
  return(<>
   <div className="pageHead"><h2>Payment links</h2>
    <p>Create a link, share it anywhere — customer pays by direct MoMo prompt.</p></div>
@@ -47,7 +45,6 @@ export default function Links(){
      </div>
     </div>))
    :<Empty text="No payment links yet — create your first above"/>}
-   <p className="muted" style={{marginTop:12}}>Links are saved on this device.</p>
   </Card>
  </>);
 }

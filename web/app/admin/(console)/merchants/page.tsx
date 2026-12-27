@@ -6,7 +6,8 @@ import {api} from '@/lib/api';
 type Override={depositPct?:number;withdrawalPct?:number;withdrawalFlatFee?:number};
 export default function Merchants(){
  const [rows,setRows]=useState<[string,Override][]|null>(null);
- const [err,setErr]=useState('');
+ const [err,setErr]=useState('');const [accounts,setAccounts]=useState<any[]>([]);
+ useEffect(()=>{api('/api/merchants').then(r=>r.ok&&setAccounts(r.data.merchants||[]));},[]);
  useEffect(()=>{api('/api/settings').then(r=>{
   if(r.ok)setRows(Object.entries(r.data.merchantCommissions||{}));
   else{setRows([]);setErr(r.status===401
@@ -26,6 +27,16 @@ export default function Merchants(){
     <div className="v">Default</div>
     <div className="s">Platform commission applies</div></div>
   </div>
+  <Card title="Merchant accounts">
+   {accounts.length?<table className="admTable"><thead><tr>
+     <th>Business</th><th>Email</th><th>Phone</th><th>Verification</th><th>Status</th></tr></thead>
+    <tbody>{accounts.map(m=>(<tr key={m.id}>
+     <td className="cellMain"><b>{m.businessName}</b><br/><small className="muted">{m.id}</small></td>
+     <td data-label="Email">{m.email}</td><td data-label="Phone">{m.phone}</td>
+     <td data-label="Verification">{(m.verification?.status||'not submitted').replace(/_/g,' ')}</td>
+     <td data-label="Status">{m.status.replace(/_/g,' ')}</td></tr>))}</tbody></table>
+   :<Empty text="No merchant accounts yet"/>}
+  </Card>
   <Card title="Commission overrides">
    {rows===null?<p className="muted">Loading merchants…</p>
    :rows.length?(

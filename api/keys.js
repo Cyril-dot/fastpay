@@ -1,15 +1,20 @@
+// API keys: admin (all) or merchant (own only). Hashed at rest, shown once.
 const auth=require('../lib/auth');
 const apikeys=require('../lib/apikeys');
+const M=require('../lib/merchants');
 module.exports=(req,res)=>{
-  if(!auth.isAdmin(req))return res.status(401).json({error:'admin login required'});
-  if(req.method==='GET')return res.json({keys:apikeys.list()});
+  const admin=auth.isAdmin(req),merchant=M.fromReq(req);
+  if(!admin&&!merchant)return res.status(401).json({error:'login required'});
+  const scope=admin?undefined:merchant.id;
+  if(req.method==='GET')return res.json({keys:apikeys.list(scope)});
   if(req.method==='POST'){
     const mode=(req.body||{}).mode==='test'?'test':'live';
-    return res.json({key:apikeys.issue(mode),mode,
-      note:'Copy now — shown once, stored hashed. Use as Authorization: Bearer ip_...'});
+    return res.json({key:apikeys.issue(mode,merchant?merchant.id:null),mode,
+      note:'Copy now — shown once, stored hashed. Use as Authorization: Bearer <key>'});
   }
   if(req.method==='DELETE'){
-    const n=apikeys.revoke(req.body||{});
+    const n=apikeys.revoke(req.body||{},scope);
+    if(!n)return res.status(404).json({error:'key not found'});
     return res.json({revoked:n});
   }
   res.status(405).json({error:'method not allowed'});

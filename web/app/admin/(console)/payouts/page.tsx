@@ -12,12 +12,16 @@ const money=(n:any)=>'GH₵ '+Number(n||0).toFixed(2);
 export default function AdminPayouts(){
  const [rows,setRows]=useState<any[]|null>(null);
  const [err,setErr]=useState('');
- useEffect(()=>{api('/api/payouts').then(r=>{
+ const load=()=>api('/api/payouts').then(r=>{
   if(r.ok&&Array.isArray(r.data))setRows(r.data);
   else{setRows([]);setErr(r.status===401
    ?'Sign in as admin to see the payout queue.'
    :'Could not load payouts — check the backend.');}
- });},[]);
+ });
+ useEffect(()=>{load();},[]);
+ async function decide(id:string,action:string){
+  const r=await api('/api/payouts/decision',{method:'POST',body:JSON.stringify({id,action})});
+  if(!r.ok)setErr(r.data.error||'Decision failed');load();}
  const pending=(rows||[]).filter(p=>
   ['pending_approval','queued','processing'].includes(p.status));
  const pendingTotal=pending.reduce((a,p)=>a+Number(p.amount||0),0);
@@ -54,16 +58,16 @@ export default function AdminPayouts(){
         {p.network&&<NetworkBadge net={p.network}/>}</span></td>
        <td data-label="Status"><span className={`statusPill ${cls}`}>{label}</span></td>
        <td data-label="Action"><span className="rowActions">
-        <button className="btn btnXs" disabled
-         title="Approval endpoint not wired on the backend yet">Approve</button>
-        <button className="btn danger btnXs" disabled
-         title="Approval endpoint not wired on the backend yet">Reject</button>
+        {['pending_approval','queued'].includes(p.status)&&<>
+         <button className="btn btnXs" onClick={()=>decide(p.id,'approve')}>Approve</button>
+         <button className="btn danger btnXs" onClick={()=>decide(p.id,'reject')}>Reject</button>
+        </>}
        </span></td>
       </tr>);})}
     </tbody></table>
-    <p className="muted" style={{marginTop:14}}>Approve / reject unlock when the
-     backend approval endpoint lands — payouts still settle by the payout
-     mode and auto-approve limit in Settings.</p>
+    <p className="muted" style={{marginTop:14}}>Approve sends the payout to the
+     selected gateway; reject stops it. Auto-approved payouts settle by the
+     payout mode and limit in Settings.</p>
    </>)
    :(<div className="emptyCta">
      <Empty text="No payouts yet"/>

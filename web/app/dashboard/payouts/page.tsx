@@ -4,12 +4,13 @@ import {Card,Empty} from '@/components/ui';
 import {api} from '@/lib/api';
 export default function Payouts(){
  const [rows,setRows]=useState<any[]>([]);const [amount,setAmount]=useState('');
- const [phone,setPhone]=useState('');const [msg,setMsg]=useState('');
+ const [phone,setPhone]=useState('');const [network,setNetwork]=useState('MTN');const [msg,setMsg]=useState('');
+ useEffect(()=>{api('/api/auth/me').then(r=>{if(r.ok){setPhone(r.data.merchant.payoutPhone||'');setNetwork(r.data.merchant.network||'MTN');}});},[]);
  const load=()=>api('/api/payouts').then(r=>r.ok&&setRows(r.data));
  useEffect(()=>{load();},[]);
  async function request(){
   const r=await api('/api/payouts',{method:'POST',
-   body:JSON.stringify({amount:+amount,phone,network:'MTN'})});
+   body:JSON.stringify({amount:+amount,phone,network})});
   setMsg(r.ok?'Payout '+r.data.status:(r.data.error||'Payout failed'));load();
  }
  return(<><Card title="Request payout">
@@ -19,6 +20,8 @@ export default function Payouts(){
     onChange={e=>setAmount(e.target.value)}/></label>
    <label>MoMo number<input className="inp" value={phone}
     onChange={e=>setPhone(e.target.value)} placeholder="0244123456"/></label>
+   <label>Network<select className="inp" value={network} onChange={e=>setNetwork(e.target.value)}>
+    <option>MTN</option><option>Telecel</option><option>AirtelTigo</option></select></label>
   </div>
   <button className="btn" onClick={request}>Request payout</button></Card>
  <Card title="Payout history">{rows.length?rows.map((p:any)=>(

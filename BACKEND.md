@@ -69,3 +69,16 @@ Frontend points at the Railway domain for /api/* once live.
 - Webhook: One Wallet Ed25519 verified (kid lookup, 300s replay window) or HMAC x-signature over raw body; unsigned rejected when provider/secret configured; dedupe on event id; credit from re-queried provider merchant_amount, net once.
 - Ingress per-route rate limits, strict CORS to CORS_ORIGIN, HSTS/nosniff/frame-deny/CSP, 256KB body cap, generic 500s, no env in /health, SSRF-guarded secret URLs.
 - Tests: `npm test` (tests/security.test.js).
+
+## Merchant accounts (live)
+- POST /api/auth/signup {businessName,email,phone,password} -> 201 {merchant,token,expiresAt}; duplicate email 409
+- POST /api/auth/login {email,password} -> {merchant,token}; lockout 5 fails/15min
+- GET /api/auth/me, PUT /api/auth/profile (business, payout MoMo, webhookUrl, notifications)
+- POST /api/auth/password, POST /api/auth/close — header x-merchant-token
+- Merchant-scoped: /api/payment-links, /api/invoices, /api/customers, /api/team,
+  /api/verification, /api/transactions, /api/balances, /api/notifications,
+  /api/search?q=, /api/webhooks/test, own /api/keys (create/list/revoke), own /api/payouts
+- Admin: GET /api/merchants, POST /api/payouts/decision {id,action:approve|reject}
+- Passwords scrypt-hashed; Ghana Card stored masked+hashed only; API keys SHA-256 hashed.
+- Store is in-memory (DB-shaped rows with merchantId) until DATABASE_URL wiring —
+  accounts/data reset on backend restart. Frontend BACKEND_URL must point at this service.

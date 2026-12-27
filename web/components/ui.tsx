@@ -2,7 +2,8 @@
 import {mtnLogo,telecelLogo,airteltigoLogo} from './logos';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {api} from '@/lib/api';
 export const Logo=()=>(<Link href="/" className="brand"><img src="/logo.svg" alt=""/><span>Instant<em>Pay</em></span></Link>);
 export const Card=({title,children}:{title?:string;children:React.ReactNode})=>(
  <section className="card">{title&&<h3>{title}</h3>}{children}</section>);
@@ -30,6 +31,32 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const pathname=usePathname()||'';
  const [moreOpen,setMoreOpen]=useState(false);
  const [searchOpen,setSearchOpen]=useState(false);
+ const [query,setQuery]=useState('');const [results,setResults]=useState<any[]>([]);
+ const [notes,setNotes]=useState<any[]>([]);const [notesOpen,setNotesOpen]=useState(false);
+ const [unread,setUnread]=useState(0);
+ useEffect(()=>{api('/api/notifications').then(r=>{
+   if(r.ok){setNotes(r.data.notifications||[]);setUnread(r.data.unread||0);}});},[]);
+ useEffect(()=>{if(query.trim().length<2){setResults([]);return;}
+  const t=setTimeout(()=>{api('/api/search?q='+encodeURIComponent(query.trim()))
+   .then(r=>r.ok&&setResults(r.data.results||[]));},250);
+  return ()=>clearTimeout(t);},[query]);
+ async function openNotes(){setNotesOpen(v=>!v);
+  if(!notesOpen){await api('/api/notifications',{method:'POST',body:'{}'});
+   setUnread(0);setNotes(ns=>ns.map(n=>({...n,read:true})));}}
+ const searchBox=(cls:string)=>(<div className="searchWrap">
+   <input className={'inp '+cls} placeholder="Search payments, customers, references"
+    aria-label="Search" value={query} onChange={e=>setQuery(e.target.value)}/>
+   {results.length>0&&<div className="searchResults">
+    {results.map((r,i)=>(<Link key={i} href={r.href} onClick={()=>{setQuery('');setResults([]);}}>
+     <span className="muted">{r.type}</span> {r.label}</Link>))}
+   </div>}</div>);
+ const notesPanel=notesOpen&&(<div className="notesPanel">
+   <h4>Notifications</h4>
+   {notes.length?notes.slice(0,12).map(n=>(<div key={n.id} className="noteRow">
+     <b>{n.title}</b><p className="muted">{n.body}</p>
+     <small className="muted">{new Date(n.at).toLocaleString()}</small></div>))
+    :<p className="muted">No notifications yet.</p>}
+  </div>);
  const isActive=(href:string)=>pathname===href||
   (href!=='/dashboard'&&href!=='/admin'&&pathname.startsWith(href+'/'));
  const bottomHrefs=admin
@@ -38,7 +65,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const bottom=bottomHrefs.map(h=>links.find(([href])=>href===h)).filter(Boolean) as [string,string][];
  const rest=links.filter(([href])=>!bottomHrefs.includes(href));
  const signoutHref=admin?'/admin/login':'/login';
- const signOut=()=>{sessionStorage.removeItem('fp_admin_token');localStorage.removeItem('ip_merchant');};
+ const signOut=()=>{sessionStorage.removeItem('fp_admin_token');sessionStorage.removeItem('ip_merchant_token');};
  return(<div className="shell">
   <aside className="side"><div className="sideTop"><Logo/></div>
    {admin&&<div className="badge">ADMIN CONSOLE</div>}
@@ -53,21 +80,21 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
     <span className={admin?'modePill modeAdmin':'modePill'}>{admin?'Admin':'Test'}</span>
     <button type="button" className="iconBtn" aria-label="Search"
      onClick={()=>setSearchOpen(v=>!v)}><Icon d={SEARCH} size={20}/></button>
-    <Link href={admin?'/admin':'/dashboard'} className="iconBtn" aria-label="Notifications">
-     <Icon d={BELL} size={20}/></Link>
+    <button type="button" className="iconBtn" aria-label="Notifications" onClick={openNotes}>
+     <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar"
      aria-label="Profile">IP</Link>
    </div>
   </header>
-  {searchOpen&&<div className="mobileSearch">
-   <input className="inp" placeholder="Search payments, customers, references"
-    aria-label="Search" autoFocus/></div>}
+  {searchOpen&&<div className="mobileSearch">{searchBox('')}</div>}
+  {notesPanel}
 
   <main className="main">
    <div className="topTools">
-    <input className="inp searchInp" placeholder="Search payments, customers, references" aria-label="Search"/>
+    {searchBox('searchInp')}
     <span className={admin?'modePill modeAdmin':'modePill'}>{admin?'Admin console':'Test mode'}</span>
-    <Link href={admin?'/admin':'/dashboard'} className="toolBtn" aria-label="Notifications">Notifications</Link>
+    <button type="button" className="toolBtn" aria-label="Notifications" onClick={openNotes}>
+     Notifications{unread>0?' ('+unread+')':''}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>
    </div>
    <header className="mainhead"><div><h1>{title}</h1>

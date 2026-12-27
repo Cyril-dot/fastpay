@@ -12,6 +12,15 @@ const routes={
   '/api/admin/login':require('./api/admin-login'),
   '/api/keys':require('./api/keys'),
   '/api/gateways/test':require('./api/gateways'),
+  '/api/auth/signup':require('./api/auth'),'/api/auth/login':require('./api/auth'),
+  '/api/auth/me':require('./api/auth'),'/api/auth/profile':require('./api/auth'),
+  '/api/auth/password':require('./api/auth'),'/api/auth/close':require('./api/auth'),
+  '/api/payment-links':require('./api/merchant'),'/api/invoices':require('./api/merchant'),
+  '/api/customers':require('./api/merchant'),'/api/team':require('./api/merchant'),
+  '/api/verification':require('./api/merchant'),'/api/transactions':require('./api/merchant'),
+  '/api/balances':require('./api/merchant'),'/api/notifications':require('./api/merchant'),
+  '/api/search':require('./api/merchant'),'/api/webhooks/test':require('./api/merchant'),
+  '/api/merchants':require('./api/merchants'),'/api/payouts/decision':require('./api/payouts'),
 };
 const server=http.createServer((req,res)=>{
   res.json=o=>{if(!res.headersSent)res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};

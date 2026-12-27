@@ -151,3 +151,113 @@ test('per-gateway toggle: disabled=503 provider_disabled, no key=503, test endpo
   r=await call('/api/gateways/test',{method:'POST',headers:{'x-admin-token':token},body:{gateway:'onewallet'}});
   assert.equal(r.data.status,'invalid_key_format');
 });
+
+test('MERCHANT ACCOUNTS: signup/login/me/duplicate/wrong/lockout',async()=>{
+  const body={businessName:'Test Shop',email:'shop@test.gh',phone:'0241234567',password:'merchant-pass-123'};
+  const bad=await call('/api/auth/signup',{method:'POST',body:{...body,email:'nope'}});
+  assert.equal(bad.status,400);
+  const weak=await call('/api/auth/signup',{method:'POST',body:{...body,password:'short'}});
+  assert.equal(weak.status,400);
+  const r=await call('/api/auth/signup',{method:'POST',body});
+  assert.equal(r.status,201);assert.ok(r.data.token);
+  assert.equal(r.data.merchant.email,'shop@test.gh');
+  assert.equal(r.data.merchant.passwordHash,undefined);
+  globalThis.__mt=r.data.token;globalThis.__mid=r.data.merchant.id;
+  assert.equal((await call('/api/auth/signup',{method:'POST',body})).status,409);
+  assert.equal((await call('/api/auth/login',{method:'POST',
+    body:{email:'shop@test.gh',password:'wrong-pass'}})).status,401);
+  assert.equal((await call('/api/auth/login',{method:'POST',
+    body:{email:'ghost@test.gh',password:'whatever-123'}})).status,401);
+  const login=await call('/api/auth/login',{method:'POST',
+    body:{email:'shop@test.gh',password:'merchant-pass-123'}});
+  assert.equal(login.status,200);globalThis.__mt=login.data.token;
+  const me=await call('/api/auth/me',{headers:{'x-merchant-token':globalThis.__mt}});
+  assert.equal(me.status,200);assert.equal(me.data.merchant.businessName,'Test Shop');
+  assert.equal((await call('/api/auth/me')).status,401);
+  assert.equal((await call('/api/auth/me',{headers:{'x-merchant-token':'x.y'}})).status,401);
+  // profile + payout + notifications save
+  const prof=await call('/api/auth/profile',{method:'PUT',
+    headers:{'x-merchant-token':globalThis.__mt},
+    body:{payoutPhone:'0241234567',network:'Telecel',payoutName:'Test Shop',
+      webhookUrl:'https://example.com/hook',notifications:{email:false,sms:true,payout:true}}});
+  assert.equal(prof.status,200);assert.equal(prof.data.merchant.network,'Telecel');
+  assert.equal(prof.data.merchant.notifications.sms,true);
+  assert.equal((await call('/api/auth/profile',{method:'PUT',
+    headers:{'x-merchant-token':globalThis.__mt},
+    body:{webhookUrl:'http://localhost/x'}})).status,400);
+});
+test('MERCHANT SCOPED: keys/links/invoices/customers/team/verification/tx/payouts',async()=>{
+  const H={'x-merchant-token':globalThis.__mt};
+  // own API key
+  const k=await call('/api/keys',{method:'POST',headers:H,body:{mode:'test'}});
+  assert.equal(k.status,200);assert.match(k.data.key,/^ip_test_/);
+  assert.equal(apikeys.verify(k.data.key).merchantId,globalThis.__mid);
+  const list=await call('/api/keys',{headers:H});
+  assert.ok(list.data.keys.every(x=>x.merchantId===globalThis.__mid));
+  // second merchant cannot see/revoke first merchant key
+  const r2=await call('/api/auth/signup',{method:'POST',body:{
+    businessName:'Other',email:'other@test.gh',phone:'0241234568',password:'other-pass-123'}});
+  const H2={'x-merchant-token':r2.data.token};
+  assert.equal((await call('/api/keys',{headers:H2})).data.keys.length,0);
+  assert.equal((await call('/api/keys',{method:'DELETE',headers:H2,
+    body:{last4:k.data.key.slice(-4),mode:'test'}})).status,404);
+  assert.ok(apikeys.verify(k.data.key)); // still alive
+  // payment link + invoice + customer + team + verification
+  const link=await call('/api/payment-links',{method:'POST',headers:H,body:{amount:25,desc:'Order 1'}});
+  assert.equal(link.status,201);assert.match(link.data.link.url,/^\/pay\?amount=25&ref=IP-/);
+  assert.equal((await call('/api/payment-links',{headers:H2})).data.links.length,0);
+  const inv=await call('/api/invoices',{method:'POST',headers:H,
+    body:{customer:'Ama',amount:50,note:'Goods'}});
+  assert.equal(inv.status,201);
+  assert.equal((await call('/api/customers',{method:'POST',headers:H,
+    body:{name:'Ama',phone:'0241234569'}})).status,201);
+  assert.equal((await call('/api/team',{method:'POST',headers:H,
+    body:{email:'mate@test.gh',role:'Viewer'}})).status,201);
+  assert.equal((await call('/api/team',{method:'POST',headers:H,
+    body:{email:'mate@test.gh',role:'Viewer'}})).status,409);
+  const ver=await call('/api/verification',{method:'POST',headers:H,
+    body:{businessName:'Test Shop',ghanaCard:'GHA-123456789-0',registration:'REG1'}});
+  assert.equal(ver.status,200);assert.equal(ver.data.verification.status,'pending_review');
+  assert.ok(!JSON.stringify(ver.data).includes('123456789'));
+  // transactions/balances/search/notifications scoped
+  assert.equal((await call('/api/transactions',{headers:H})).status,200);
+  assert.equal((await call('/api/balances',{headers:H})).status,200);
+  const search=await call('/api/search?q='+encodeURIComponent(link.data.link.ref),{headers:H});
+  assert.ok(search.data.results.length>=1);
+  assert.equal((await call('/api/search?q='+encodeURIComponent(link.data.link.ref),{headers:H2})).data.results.length,0);
+  const notes=await call('/api/notifications',{headers:H});
+  assert.ok(notes.data.notifications.length>=1);
+  // payout own + admin decision (clear fake provider key from gateway test)
+  secrets._reset();
+  const po=await call('/api/payouts',{method:'POST',headers:H,body:{amount:100}});
+  assert.equal(po.status,200);assert.equal(po.data.merchantId,globalThis.__mid);
+  assert.equal(po.data.phone,'0241234567'); // profile payout default
+  assert.equal((await call('/api/payouts',{headers:H2})).data.length,0);
+  assert.equal((await call('/api/payouts/decision',{method:'POST',headers:H,
+    body:{id:po.data.id,action:'reject'}})).status,401);
+  const dec=await call('/api/payouts/decision',{method:'POST',
+    headers:{'x-admin-token':token},body:{id:po.data.id,action:'reject'}});
+  assert.equal(dec.data.status,'rejected');
+  // admin merchants list real, merchant cannot
+  assert.equal((await call('/api/merchants',{headers:H})).status,401);
+  const ms=await call('/api/merchants',{headers:{'x-admin-token':token}});
+  assert.ok(ms.data.merchants.some(m=>m.email==='shop@test.gh'));
+  // revoke own key works
+  assert.equal((await call('/api/keys',{method:'DELETE',headers:H,
+    body:{last4:k.data.key.slice(-4),mode:'test'}})).status,200);
+  assert.equal(apikeys.verify(k.data.key),null);
+});
+test('AUTH MATRIX merchant routes unauthenticated = 401',async()=>{
+  const cases=[['GET','/api/auth/me'],['PUT','/api/auth/profile'],
+    ['POST','/api/auth/password'],['POST','/api/auth/close'],
+    ['GET','/api/payment-links'],['POST','/api/payment-links'],['DELETE','/api/payment-links'],
+    ['GET','/api/invoices'],['POST','/api/invoices'],['GET','/api/customers'],
+    ['POST','/api/customers'],['GET','/api/team'],['POST','/api/team'],
+    ['GET','/api/verification'],['POST','/api/verification'],
+    ['GET','/api/transactions'],['GET','/api/balances'],['GET','/api/notifications'],
+    ['GET','/api/search?q=test'],['POST','/api/webhooks/test'],['GET','/api/merchants'],
+    ['POST','/api/payouts/decision']];
+  for(const [m,p] of cases){
+    const r=await call(p,{method:m,body:m==='GET'?undefined:{}});
+    assert.equal(r.status,401,m+' '+p+' got '+r.status);}
+});

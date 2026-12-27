@@ -1,17 +1,28 @@
 'use client';
+import {useState} from 'react';
 import Link from 'next/link';
-import {Logo,Card} from '@/components/ui';
+import {AuthShell,PasswordField} from '@/components/auth';
+import {api} from '@/lib/api';
 export default function Signup(){
- return(<div className="auth"><Logo/><div style={{height:22}}/>
-  <Card title="Create your account">
-   <form onSubmit={e=>{e.preventDefault();
-     localStorage.setItem('ip_merchant','1');location.href='/dashboard';}}>
-    <label>Business name<input className="inp" required/></label>
-    <label>Email<input className="inp" type="email" required/></label>
-    <label>Phone<input className="inp" required placeholder="0244123456"/></label>
-    <label>Password<input className="inp" type="password" required/></label>
-    <button className="btn" style={{width:'100%'}}>Create account</button>
-   </form>
-   <p className="muted">Already have an account? <Link href="/login" style={{color:'#5b21b6',fontWeight:700}}>Sign in</Link></p>
-  </Card></div>);
+ const [f,setF]=useState({businessName:'',email:'',phone:'',password:''});
+ const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
+ const set=(k:string)=>(e:any)=>setF({...f,[k]:e.target.value});
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setMsg('');
+  const r=await api('/api/auth/signup',{method:'POST',body:JSON.stringify(f)});
+  setBusy(false);
+  if(r.ok&&r.data.token){sessionStorage.setItem('ip_merchant_token',r.data.token);
+   location.href='/dashboard';}
+  else setMsg(r.data.error||'Could not create account — try again.');}
+ return(<AuthShell title="Create your account" sub="Accept Mobile Money payments in Ghana. Settle net, same day."
+  foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
+   Already have an account? <Link href="/login" className="authLink">Sign in</Link></p>}>
+  {msg&&<div className="toast err">{msg}</div>}
+  <form onSubmit={submit}>
+   <label>Business name<input className="inp" required value={f.businessName} onChange={set('businessName')} autoComplete="organization"/></label>
+   <label>Email<input className="inp" type="email" required value={f.email} onChange={set('email')} autoComplete="email" placeholder="you@business.example"/></label>
+   <label>Phone<input className="inp" required value={f.phone} onChange={set('phone')} autoComplete="tel" placeholder="0244123456"/></label>
+   <PasswordField value={f.password} onChange={v=>setF({...f,password:v})} label="Password (8+ characters)"/>
+   <button className="btn authBtn" disabled={busy}>{busy?'Creating account…':'Create account'}</button>
+  </form>
+ </AuthShell>);
 }

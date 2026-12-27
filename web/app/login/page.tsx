@@ -2,15 +2,18 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {AuthShell,PasswordField} from '@/components/auth';
+import {api} from '@/lib/api';
 export default function Login(){
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');
  const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
- function signIn(e:React.FormEvent){e.preventDefault();
+ async function signIn(e:React.FormEvent){e.preventDefault();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){setMsg('Enter a valid email address.');return;}
-  if(password.length<6){setMsg('Password must be at least 6 characters.');return;}
   setBusy(true);setMsg('');
-  localStorage.setItem('ip_merchant','1');
-  setTimeout(()=>{location.href='/dashboard';},400);
+  const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email,password})});
+  setBusy(false);
+  if(r.ok&&r.data.token){sessionStorage.setItem('ip_merchant_token',r.data.token);
+   location.href='/dashboard';}
+  else setMsg(r.data.error||'Sign in failed — try again.');
  }
  return(<AuthShell title="Welcome back" sub="Sign in to your InstantPay dashboard."
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
@@ -25,7 +28,7 @@ export default function Login(){
     <label className="checkRow" style={{padding:0}}>
      <input type="checkbox" defaultChecked/> Remember me</label>
     <button type="button" className="authLink" onClick={e=>{e.preventDefault();
-     setMsg('Password reset arrives with merchant accounts — contact InstantPay support.');}}>
+     setMsg('Contact InstantPay support to reset your password.');}}>
      Forgot password?</button>
    </div>
    <button className="btn authBtn" disabled={busy}>
