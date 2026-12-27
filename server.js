@@ -9,6 +9,7 @@ const routes={
   '/api/webhook':require('./api/webhook'),
   '/api/secrets':require('./api/secrets'),
   '/api/admin/login':require('./api/admin-login'),
+  '/api/keys':require('./api/keys'),
 };
 const server=http.createServer((req,res)=>{
   res.json=o=>{res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};

@@ -3,7 +3,12 @@
 const {payinFee}=require('../lib/store');
 const ow=require('../lib/onewallet');
 const ledger=require('../lib/ledger');
+const apikeys=require('../lib/apikeys');
 module.exports=async(req,res)=>{
+  const bearer=(req.headers.authorization||'').replace('Bearer ','');
+  if(bearer&&!apikeys.verify(bearer))
+    return res.status(401).json({error:{code:'invalid_credentials',
+      message:'InstantPay key must look like ip_live_... or ip_test_...'}});
   const {amount,phone,network,reference,otp,intentId}=req.body||{};
   if(req.method==='POST'&&otp&&intentId){ // OTP step
     const r=await ow.authorizeOtp(intentId,otp);
