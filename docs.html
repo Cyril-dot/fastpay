@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API docs — InstantPay</title>
+<link rel="icon" href="./logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./assets/app.css">
+</head><body>
+<header class="topbar"><div class="wrap">
+ <a class="brand" href="index.html"><img src="logo.svg" alt="">Instant<em>Pay</em></a>
+ <nav class="topnav">
+  <a class="hide-m" href="index.html#how">How it works</a>
+  <a class="hide-m" href="index.html#pricing">Pricing</a>
+  <a class="hide-m" href="docs.html">Developers</a>
+  <a href="login.html">Sign in</a>
+  <a class="btn small" href="signup.html">Create account</a>
+ </nav></div></header>
+
+<div class="docwrap">
+ <span class="pill">API documentation</span>
+ <h1 style="margin-top:16px">InstantPay API</h1>
+ <p style="color:var(--muted);font-size:1.05rem">Mobile Money collections and payouts for Ghana — MTN,
+ Telecel, AirtelTigo. Direct MoMo push, OTP step when asked, confirm by webhook or re-query.
+ Collections and payouts run on the One Wallet rail, fully integrated; your keys are InstantPay keys.</p>
+
+ <div class="card" style="margin-top:34px"><h3>Authentication</h3>
+  <p class="sub">Merchant keys are <code>ip_live_…</code> (real money) and <code>ip_test_…</code> (test mode).
+  Send the key as a bearer token from your server only — never from browser code.</p>
+  <pre>Authorization: Bearer ip_live_...</pre></div>
+
+ <div class="card" style="margin-top:18px"><h3><span class="method post">POST</span>/api/payments</h3>
+  <p class="sub">Collect by direct MoMo push. The customer approves the prompt on their phone.
+  Deposit commission is deducted immediately on credit — the merchant is credited the net amount.</p>
+  <pre>curl -X POST https://your-instantpay-domain/api/payments \
+  -H "Authorization: Bearer ip_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"amount":250,"phone":"0244123456","network":"MTN","reference":"order-4471"}'</pre>
+  <p class="sub">Response carries the fee and net. If <code>status</code> is <code>otp_required</code>,
+  collect the one-time code and submit it with the same endpoint:</p>
+  <pre>{ "intentId": "pi_...", "otp": "1234" }</pre></div>
+
+ <div class="card" style="margin-top:18px"><h3><span class="method get">GET</span>/api/settings</h3>
+  <p class="sub">Payout mode, settlement schedule, deposit and withdrawal commission.</p>
+  <pre>curl https://your-instantpay-domain/api/settings</pre></div>
+
+ <div class="card" style="margin-top:18px"><h3><span class="method post">POST</span>/api/payouts</h3>
+  <p class="sub">Pay out to a MoMo wallet. Respects admin payout mode, instant toggle,
+  minimum payout and auto-approve limit.</p>
+  <pre>curl -X POST https://your-instantpay-domain/api/payouts \
+  -H "Authorization: Bearer ip_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1000,"phone":"0244123456","network":"MTN","speed":"standard"}'</pre></div>
+
+ <div class="card" style="margin-top:18px"><h3>Webhooks</h3>
+  <p class="sub">We POST signed events to your webhook URL. Verify the signature, dedupe on the
+  event reference, then re-query before fulfilling. Credit is exactly once, net of commission.</p>
+  <pre>{ "type": "payment_intent.succeeded",
+  "data": { "reference": "order-4471", "status": "succeeded" } }</pre></div>
+
+ <div class="card" style="margin-top:18px"><h3>Integration in 3 steps</h3>
+  <p class="sub" style="line-height:1.9;margin-bottom:0">
+  1. Create a payment with <code>POST /api/payments</code><br>
+  2. Customer approves the MoMo prompt (OTP first if asked)<br>
+  3. Confirm by signed webhook or re-query, then deliver</p></div>
+</div>
+
+<footer><div class="wrap">
+ <div class="cols">
+  <div><a class="brand" href="./index.html"><img src="./logo.svg" alt="">Instant<em>Pay</em></a>
+   <p style="color:var(--muted);margin-top:14px;max-width:280px">Mobile Money payments for Ghana businesses. One integration, direct MoMo push, same-day settlement options.</p></div>
+  <div><h4>Product</h4><a href="./index.html#how">How it works</a><a href="./index.html#pricing">Pricing</a><a href="./pay.html">Payment link</a><a href="./docs.html">API docs</a></div>
+  <div><h4>Account</h4><a href="./login.html">Sign in</a><a href="./signup.html">Create account</a><a href="./dashboard/index.html">Dashboard</a></div>
+  <div><h4>Networks</h4><a href="./index.html#networks">MTN MoMo</a><a href="./index.html#networks">Telecel Cash</a><a href="./index.html#networks">AirtelTigo Money</a></div>
+ </div>
+ <div class="legal">InstantPay — Mobile Money only. MTN, Telecel and AirtelTigo names and logos belong to their owners.</div>
+</div></footer>
+<script src="./assets/app.js"></script>
+
+</body></html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment links — InstantPay</title>
+<link rel="icon" href="../logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head><body>
+<div class="shell" id="shell">
+ <main class="content">
+  <div class="head"><div><h1>Payment links</h1><p>Share a link, get paid by Mobile Money.</p></div></div>
+  
+ <div class="grid c2">
+  <div class="card"><h3>Create a payment link</h3>
+   <p class="sub">Set an amount, share the link anywhere — WhatsApp, SMS, your website.</p>
+   <form id="linkForm">
+    <label class="f">Amount (GH₵)<span class="hint">Leave blank to let the customer enter the amount.</span>
+     <input class="inp num" id="amt" type="number" min="1" step="0.01" placeholder="0.00"></label>
+    <label class="f">Business name<input class="inp" id="biz" placeholder="Your business name"></label>
+    <button class="btn" type="submit">Generate link</button>
+   </form>
+   <div id="linkOut" style="display:none;margin-top:20px">
+    <label class="f">Your payment link<input class="inp" id="linkUrl" readonly></label>
+    <button class="btn ghost small" id="copyBtn" type="button">Copy link</button>
+    <a class="btn ghost small" id="previewBtn" target="_blank" rel="noopener">Preview</a>
+   </div>
+  </div>
+  <div class="card"><h3>Your links</h3><p class="sub">Links you create appear here.</p>
+   <div id="savedLinks"><div class="empty"><div class="t">No payment links yet</div><div>Generate your first link on the left.</div></div></div>
+  </div>
+ </div>
+ 
+ </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>IP.shell('merchant','Payment links');const saved=JSON.parse(localStorage.getItem('ip_links')||'[]');
+ const render=()=>{
+   const box=document.getElementById('savedLinks');
+   if(!saved.length)return;
+   box.innerHTML=saved.map(l=>'<div style="display:flex;justify-content:space-between;gap:12px;'
+     +'padding:13px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">'
+     +'<span class="num" style="font-weight:600">'+(l.amount?IP.money(l.amount):'Customer amount')+'</span>'
+     +'<a href="'+IP.esc(l.url)+'" target="_blank" rel="noopener">Open</a></div>').join('');
+ };
+ render();
+ document.getElementById('linkForm').addEventListener('submit',e=>{
+   e.preventDefault();
+   const amt=document.getElementById('amt').value;
+   const biz=document.getElementById('biz').value.trim();
+   const p=new URLSearchParams();
+   if(amt)p.set('amount',amt);
+   if(biz)p.set('business',biz);
+   const url=location.origin+location.pathname.replace(/dashboard\/payment-links\.html$/,'pay.html')
+     +(p.toString()?'?'+p.toString():'');
+   const out=document.getElementById('linkOut');out.style.display='block';
+   document.getElementById('linkUrl').value=url;
+   document.getElementById('previewBtn').href=url;
+   saved.unshift({amount:amt?parseFloat(amt):null,url});
+   localStorage.setItem('ip_links',JSON.stringify(saved.slice(0,20)));
+   render();IP.toast('Payment link ready');
+ });
+ document.getElementById('copyBtn').addEventListener('click',async()=>{
+   const v=document.getElementById('linkUrl').value;
+   try{await navigator.clipboard.writeText(v);IP.toast('Link copied');}
+   catch{document.getElementById('linkUrl').select();IP.toast('Copy the link above');}
+ });</script>
+</body></html>

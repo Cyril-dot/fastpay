@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin settings — InstantPay Admin</title>
+<link rel="icon" href="../logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head><body>
+
+<div class="shell" id="shell">
+ <main class="content">
+  <div class="head"><div><h1>Settings</h1><p>Payouts, commission, provider keys and InstantPay keys.</p></div></div>
+  
+ <div class="card" style="margin-bottom:18px"><h3>Payout &amp; commission</h3>
+  <p class="sub">Platform defaults. Deposit commission is deducted immediately when money enters.</p>
+  <form id="platformForm">
+   <div class="formgrid">
+    <label class="f">Payout mode<select class="inp" id="payoutMode">
+     <option value="manual">Manual approval</option>
+     <option value="scheduled">Scheduled</option>
+     <option value="instant">Instant</option></select></label>
+    <label class="f">Settlement<select class="inp" id="settlement">
+     <option>Same day</option><option>T+1</option><option>T+2</option><option>Weekly</option></select></label>
+    <label class="f">Deposit commission (%)<input class="inp num" id="depositPct" type="number" step="0.1" min="0"></label>
+    <label class="f">Withdrawal commission (%)<input class="inp num" id="withdrawalPct" type="number" step="0.1" min="0"></label>
+    <label class="f">Withdrawal flat fee (GH₵)<input class="inp num" id="withdrawalFlat" type="number" step="0.5" min="0"></label>
+    <label class="f">Minimum payout (GH₵)<input class="inp num" id="minPayout" type="number" step="1" min="0"></label>
+    <label class="f">Auto-approve limit (GH₵)<input class="inp num" id="autoApprove" type="number" step="100" min="0"></label>
+    <label class="f">Instant extra fee (%)<input class="inp num" id="instantFee" type="number" step="0.1" min="0"></label>
+   </div>
+   <label class="switch" style="margin:6px 0 20px"><input type="checkbox" id="instantEnabled">
+    Offer instant payout</label>
+   <div class="actions"><span class="statusline" id="platformStatus">Loading current settings…</span>
+   <button class="btn small" type="submit">Save platform settings</button></div>
+  </form>
+ </div>
+
+ <div class="card" id="merchant-commission" style="margin-bottom:18px"><h3>Commission per merchant</h3>
+  <p class="sub">A merchant's own deposit and withdrawal rates. Blank fields use the platform default.</p>
+  <form id="merchantForm">
+   <div class="formgrid">
+    <label class="f">Merchant ID<input class="inp" id="mcId" placeholder="merchant-id"></label>
+    <label class="f">Deposit commission (%)<input class="inp num" id="mcDeposit" type="number" step="0.1" min="0" placeholder="Default"></label>
+    <label class="f">Withdrawal commission (%)<input class="inp num" id="mcWithdrawal" type="number" step="0.1" min="0" placeholder="Default"></label>
+    <label class="f">Withdrawal flat fee (GH₵)<input class="inp num" id="mcFlat" type="number" step="0.5" min="0" placeholder="Default"></label>
+   </div>
+   <div class="actions"><span class="statusline" id="merchantStatus"></span>
+   <button class="btn small" type="submit">Save merchant commission</button></div>
+  </form>
+  <div id="merchantList" style="margin-top:10px"></div>
+ </div>
+
+ <div class="card" style="margin-bottom:18px"><h3>Provider keys &amp; webhook secret</h3>
+  <p class="sub">Set here in admin — no env vars needed for these. Saved values are never shown again.</p>
+  <form id="secretsForm">
+   <div class="formgrid">
+    <label class="f">Provider API key<input class="inp" id="secProviderKey" type="password" autocomplete="off" placeholder="Paste provider API key"></label>
+    <label class="f">Provider API secret<input class="inp" id="secProviderSecret" type="password" autocomplete="off" placeholder="Paste provider secret"></label>
+    <label class="f">Provider base URL<input class="inp" id="secProviderUrl" placeholder="https://www.onenwallet.com/v1"></label>
+    <label class="f">Webhook secret<input class="inp" id="secWebhook" type="password" autocomplete="off" placeholder="Invent a long secret"></label>
+    <label class="f">Merchant webhook URL<input class="inp" id="secMerchantHook" placeholder="https://merchant.example.com/webhook"></label>
+   </div>
+   <div class="actions"><span class="statusline" id="secretsStatus">Loading key status…</span>
+   <button class="btn small" type="submit">Save keys</button></div>
+  </form>
+ </div>
+
+ <div class="card"><h3>InstantPay API keys</h3>
+  <p class="sub">Issue <code>ip_live_…</code> / <code>ip_test_…</code> keys for merchants.
+  A new key is shown once — copy it immediately.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+   <button class="btn small" id="issueLive" type="button">Issue ip_live_ key</button>
+   <button class="btn ghost small" id="issueTest" type="button">Issue ip_test_ key</button>
+  </div>
+  <div id="newKey" style="display:none;margin-bottom:18px">
+   <label class="f">New key — copy now<input class="inp" id="newKeyVal" readonly></label>
+  </div>
+  <div id="keyList"><div class="empty"><div class="t">No keys issued yet</div>
+  <div>Issued keys appear here, masked.</div></div></div>
+ </div>
+ 
+ </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>if(IP.adminGuard()){IP.shell('admin','Settings');
+ const num=id=>{const v=document.getElementById(id).value;return v===''?null:parseFloat(v);};
+ let current=null;
+ const renderMerchants=()=>{
+   const mc=(current&&current.merchantCommissions)||{};
+   const ids=Object.keys(mc);
+   const box=document.getElementById('merchantList');
+   if(!ids.length){box.innerHTML='<p style="color:var(--faint);font-size:.92rem">No merchant has custom commission yet.</p>';return;}
+   box.innerHTML='<table><thead><tr><th>Merchant</th><th>Deposit %</th><th>Withdrawal %</th><th>Flat</th></tr></thead><tbody>'
+     +ids.map(id=>{const c=mc[id]||{};const cell=v=>v===undefined||v===null?'Default':v;
+       return '<tr><td style="font-weight:600">'+IP.esc(id)+'</td><td class="num">'+cell(c.depositPct)
+       +'</td><td class="num">'+cell(c.withdrawalPct)+'</td><td class="num">'
+       +(c.withdrawalFlatFee===undefined?'Default':IP.money(c.withdrawalFlatFee))+'</td></tr>';}).join('')
+     +'</tbody></table>';
+ };
+ IP.settings().then(s=>{
+   const st=document.getElementById('platformStatus');
+   if(!s){st.textContent='Backend unreachable — settings not loaded.';return;}
+   current=s;
+   payoutMode.value=s.payoutMode;settlement.value=s.settlement;
+   depositPct.value=s.payinCommissionPct;withdrawalPct.value=s.payoutCommissionPct;
+   withdrawalFlat.value=s.payoutFlatFee;minPayout.value=s.minPayout;
+   autoApprove.value=s.autoApproveLimit;instantFee.value=s.instantFeePct;
+   instantEnabled.checked=!!s.instantEnabled;
+   st.textContent='Loaded from backend.';
+   renderMerchants();
+ });
+ document.getElementById('platformForm').addEventListener('submit',async e=>{
+   e.preventDefault();
+   const r=await IP.api('/api/settings',{method:'PUT',admin:true,body:{
+     payoutMode:payoutMode.value,settlement:settlement.value,
+     instantEnabled:instantEnabled.checked,instantFeePct:num('instantFee'),
+     payinCommissionPct:num('depositPct'),payoutCommissionPct:num('withdrawalPct'),
+     payoutFlatFee:num('withdrawalFlat'),minPayout:num('minPayout'),
+     autoApproveLimit:num('autoApprove')}}).catch(()=>({ok:false,data:{}}));
+   document.getElementById('platformStatus').textContent=r.ok
+     ?'Saved to backend.':'Save rejected — sign in as admin again.';
+   IP.toast(r.ok?'Platform settings saved':'Save failed');
+   if(r.ok)current=r.data;
+ });
+ document.getElementById('merchantForm').addEventListener('submit',async e=>{
+   e.preventDefault();
+   const id=document.getElementById('mcId').value.trim();
+   const st=document.getElementById('merchantStatus');
+   if(!id){st.textContent='Enter a merchant ID.';return;}
+   const all={...((current&&current.merchantCommissions)||{})};
+   const entry={};
+   if(num('mcDeposit')!==null)entry.depositPct=num('mcDeposit');
+   if(num('mcWithdrawal')!==null)entry.withdrawalPct=num('mcWithdrawal');
+   if(num('mcFlat')!==null)entry.withdrawalFlatFee=num('mcFlat');
+   all[id]=entry;
+   const r=await IP.api('/api/settings',{method:'PUT',admin:true,
+     body:{merchantCommissions:all}}).catch(()=>({ok:false,data:{}}));
+   st.textContent=r.ok?'Saved for '+id+'.':'Save rejected — sign in as admin again.';
+   IP.toast(r.ok?'Merchant commission saved':'Save failed');
+   if(r.ok){current=r.data;renderMerchants();}
+ });
+ const secretsStatusText=d=>'Provider key: '+d.providerApiKey+', secret: '+d.providerSecret
+   +', webhook secret: '+d.webhookSecret+'.';
+ IP.api('/api/secrets',{admin:true}).then(r=>{
+   document.getElementById('secretsStatus').textContent=r.ok
+     ?secretsStatusText(r.data):'Could not load key status.';
+ }).catch(()=>{document.getElementById('secretsStatus').textContent='Backend unreachable.';});
+ document.getElementById('secretsForm').addEventListener('submit',async e=>{
+   e.preventDefault();
+   const g=id=>document.getElementById(id).value.trim();
+   const r=await IP.api('/api/secrets',{method:'PUT',admin:true,body:{
+     providerApiKey:g('secProviderKey'),providerSecret:g('secProviderSecret'),
+     providerBaseUrl:g('secProviderUrl'),webhookSecret:g('secWebhook'),
+     merchantWebhookUrl:g('secMerchantHook')}}).catch(()=>({ok:false,data:{}}));
+   document.getElementById('secretsStatus').textContent=r.ok
+     ?'Saved — '+secretsStatusText(r.data):'Save rejected — sign in as admin again.';
+   IP.toast(r.ok?'Keys saved to backend':'Save failed');
+ });
+ const loadKeys=async()=>{
+   const r=await IP.api('/api/keys',{admin:true}).catch(()=>({ok:false,data:{}}));
+   const keys=(r.data&&r.data.keys)||[];
+   if(!keys.length)return;
+   document.getElementById('keyList').innerHTML='<table><thead><tr><th>Key</th><th>Mode</th><th>Issued</th></tr></thead><tbody>'
+     +keys.map(k=>'<tr><td><code>'+IP.esc(k.key)+'</code></td><td><span class="pill '
+     +(k.mode==='live'?'green':'grey')+'">'+IP.esc(k.mode)+'</span></td><td>'
+     +IP.esc((k.createdAt||'').slice(0,10))+'</td></tr>').join('')+'</tbody></table>';
+ };
+ loadKeys();
+ const issue=async mode=>{
+   const r=await IP.api('/api/keys',{method:'POST',admin:true,body:{mode}})
+     .catch(()=>({ok:false,data:{}}));
+   if(!r.ok||!r.data.key){IP.toast('Could not issue key — sign in as admin again');return;}
+   document.getElementById('newKey').style.display='block';
+   document.getElementById('newKeyVal').value=r.data.key;
+   IP.toast('Key issued — copy it now');loadKeys();
+ };
+ document.getElementById('issueLive').addEventListener('click',()=>issue('live'));
+ document.getElementById('issueTest').addEventListener('click',()=>issue('test'));
+ }</script>
+</body></html>

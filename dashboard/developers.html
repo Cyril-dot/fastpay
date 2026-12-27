@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Developers — InstantPay</title>
+<link rel="icon" href="../logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head><body>
+<div class="shell" id="shell">
+ <main class="content">
+  <div class="head"><div><h1>Developers</h1><p>Your InstantPay API keys and integration.</p></div></div>
+  
+ <div class="grid c2">
+  <div class="card"><h3>API keys</h3>
+   <p class="sub">Your keys are InstantPay keys. Keep the live key on your server only.</p>
+   <table>
+    <tr><td>Test key</td><td style="text-align:right"><code>ip_test_…</code></td></tr>
+    <tr><td>Live key</td><td style="text-align:right"><code>ip_live_…</code></td></tr>
+   </table>
+   <p style="color:var(--faint);font-size:.9rem;margin-top:16px">Keys are issued by the platform admin
+   and shown once at issue. Ask your admin to issue or rotate a key.</p>
+   <a class="btn ghost small" href="../docs.html" style="margin-top:8px">Read the API docs</a>
+  </div>
+  <div class="card"><h3>Collect a payment</h3>
+   <p class="sub">Direct MoMo push. Confirm by webhook or re-query before fulfilling.</p>
+   <pre>curl -X POST https://your-instantpay-domain/api/payments \
+  -H "Authorization: Bearer ip_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"amount":250,"phone":"0244123456","network":"MTN"}'</pre>
+   <p class="sub" style="margin-bottom:0">If the response asks for a one-time code, submit it to the
+   same endpoint with the <code>intentId</code>. Deposit commission is deducted immediately on credit.</p>
+  </div>
+ </div>
+ <div class="card" style="margin-top:18px"><h3>Webhook</h3>
+  <p class="sub">Where InstantPay sends signed payment events for your account.</p>
+  <form id="hookForm">
+   <label class="f">Webhook URL<input class="inp" id="hook" type="url" placeholder="https://yourshop.example/webhooks/instantpay"></label>
+   <div class="actions"><span class="statusline" id="hookStatus"></span>
+   <button class="btn small" type="submit">Save webhook</button></div>
+  </form>
+ </div>
+ 
+ </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>IP.shell('merchant','Developers');const hookEl=document.getElementById('hook');
+ hookEl.value=localStorage.getItem('ip_webhook')||'';
+ document.getElementById('hookForm').addEventListener('submit',e=>{
+   e.preventDefault();
+   localStorage.setItem('ip_webhook',hookEl.value.trim());
+   document.getElementById('hookStatus').textContent='Saved on this device.';
+   IP.toast('Webhook saved');
+ });</script>
+</body></html>

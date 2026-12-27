@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in — InstantPay</title>
+<link rel="icon" href="./logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./assets/app.css">
+</head><body>
+
+<div class="auth">
+ <div class="side">
+  <a class="brand" href="index.html" style="color:#fff"><img src="logo-dark.svg" alt="">Instant<em style="color:#c4b5fd">Pay</em></a>
+  <h2>Mobile Money payments, without the headache.</h2>
+  <p>MTN, Telecel and AirtelTigo collections, net crediting, and payouts to your MoMo wallet — from one dashboard.</p>
+ </div>
+ <div class="main"><div class="box">
+  <h1>Welcome back.</h1><p class="sub">Sign in to your InstantPay dashboard.</p>
+  <form id="authForm"><label class="f">Email<input class="inp" type="email" id="email" required autocomplete="email" placeholder="you@business.com"></label><label class="f">Password<input class="inp" type="password" id="password" required autocomplete="current-password" placeholder="Your password"></label><button class="btn" type="submit">Sign in</button></form>
+  <p class="alt">New to InstantPay? <a href="signup.html">Create an account</a><br><br>Platform staff? <a href="admin/login.html">Admin sign in</a></p>
+ </div></div>
+</div>
+<script src="assets/app.js"></script>
+<script>document.getElementById('authForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ sessionStorage.setItem('fp_merchant',document.getElementById('email').value.trim());
+ location.href='dashboard/index.html';});</script>
+</body></html>

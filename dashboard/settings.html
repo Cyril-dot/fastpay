@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings — InstantPay</title>
+<link rel="icon" href="../logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head><body>
+<div class="shell" id="shell">
+ <main class="content">
+  <div class="head"><div><h1>Settings</h1><p>Your business and payout details.</p></div></div>
+  
+ <div class="grid c2">
+  <div class="card"><h3>Business profile</h3><p class="sub">Shown on your payment link page.</p>
+   <form id="profileForm">
+    <label class="f">Business name<input class="inp" id="biz" placeholder="Your business name"></label>
+    <label class="f">Email<input class="inp" id="email" type="email" placeholder="you@business.com"></label>
+    <label class="f">Phone<input class="inp num" id="phone" inputmode="tel" placeholder="0244 123 456"></label>
+    <div class="actions"><span class="statusline" id="profileStatus"></span>
+    <button class="btn small" type="submit">Save profile</button></div>
+   </form>
+  </div>
+  <div class="card"><h3>Payout account</h3><p class="sub">The MoMo wallet your payouts land in.</p>
+   <form id="payoutForm">
+    <label class="f">MoMo number<input class="inp num" id="poPhone" inputmode="tel" placeholder="0244 123 456"></label>
+    <label class="f">Network<select class="inp" id="poNet">
+     <option>MTN</option><option>Telecel</option><option>AirtelTigo</option></select></label>
+    <div class="actions"><span class="statusline" id="payoutStatus"></span>
+    <button class="btn small" type="submit">Save payout account</button></div>
+   </form>
+  </div>
+ </div>
+ <div class="card" style="margin-top:18px"><h3>Your rates</h3>
+  <p class="sub">Set by the platform admin. Deposit commission is deducted immediately when money enters.</p>
+  <table>
+   <tr><td>Deposit commission</td><td class="num" id="sDeposit" style="text-align:right;font-weight:700">—</td></tr>
+   <tr><td>Withdrawal commission</td><td class="num" id="sWithdrawal" style="text-align:right;font-weight:700">—</td></tr>
+   <tr><td>Settlement</td><td id="sSettlement" style="text-align:right;font-weight:700">—</td></tr>
+  </table>
+ </div>
+ 
+ </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>IP.shell('merchant','Settings');const load=(id,key)=>{document.getElementById(id).value=localStorage.getItem(key)||'';};
+ load('biz','ip_business');load('email','ip_email');load('phone','ip_phone');
+ load('poPhone','ip_payout_phone');
+ const net=localStorage.getItem('ip_payout_net');if(net)document.getElementById('poNet').value=net;
+ document.getElementById('profileForm').addEventListener('submit',e=>{
+   e.preventDefault();
+   localStorage.setItem('ip_business',biz.value.trim());
+   localStorage.setItem('ip_email',email.value.trim());
+   localStorage.setItem('ip_phone',phone.value.trim());
+   profileStatus.textContent='Saved on this device.';IP.toast('Profile saved');
+ });
+ document.getElementById('payoutForm').addEventListener('submit',e=>{
+   e.preventDefault();
+   localStorage.setItem('ip_payout_phone',poPhone.value.trim());
+   localStorage.setItem('ip_payout_net',poNet.value);
+   payoutStatus.textContent='Saved on this device.';IP.toast('Payout account saved');
+ });
+ IP.settings().then(s=>{if(!s)return;
+   sDeposit.textContent=s.payinCommissionPct+'%';
+   sWithdrawal.textContent=s.payoutCommissionPct+'% + '+IP.money(s.payoutFlatFee);
+   sSettlement.textContent=s.settlement+' · '+s.payoutMode;
+ });</script>
+</body></html>
