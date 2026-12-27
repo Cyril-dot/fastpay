@@ -31,7 +31,7 @@ export default function Developers(){
   if(r.ok){setNewKey(r.data.key);setMsg('');loadKeys();}
   else setMsg(r.status===401
    ?'Admin login required to create keys. Sign in at Admin, then come back — your key will be created here.'
-   :'Could not create key: '+(r.data.error||r.status));
+   :r.status>=500?'Backend unreachable right now — check connection and try again.':'Could not create key: '+(r.data.error||r.status));
  }
  async function copy(text:string,label:string){
   try{await navigator.clipboard.writeText(text);setCopied(label);

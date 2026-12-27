@@ -51,7 +51,7 @@ export default function Docs(){
   .docCodeHead{display:flex;justify-content:space-between;align-items:center;
    background:#111c30;color:#c7d2fe;padding:9px 14px;font-size:.82rem;font-weight:700}
   .docCodeHead button{background:#5b21b6;color:#fff;border:0;border-radius:8px;
-   padding:6px 14px;font:700 .82rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;min-height:32px}
+   padding:6px 14px;font:700 .82rem var(--font-jakarta),sans-serif;cursor:pointer;min-height:32px}
   .docCode pre{margin:0;border-radius:0;font-size:.86rem;white-space:pre;overflow-x:auto}
   .docTable th,.docTable td{text-align:left;padding:11px 12px;border-bottom:1px solid #eaecf0;
    vertical-align:top;line-height:1.5}
