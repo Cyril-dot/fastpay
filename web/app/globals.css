@@ -1011,3 +1011,10 @@ a{color:var(--info)}
 @media(max-width:560px){.appMeta div:first-child{grid-column:auto}}
 .appMeta dt{letter-spacing:.03em}
 .appMeta dd{font-size:.86rem}
+/* v38 applications row-wise details */
+.appMeta{display:block}
+.appMeta>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid #f2f4f7}
+.appMeta>div:last-child{border-bottom:0}
+.appMeta dt{flex:0 0 auto;margin:0}
+.appMeta dd{text-align:right;min-width:0;overflow-wrap:anywhere}
+@media(max-width:560px){.appMeta>div{gap:12px;padding:8px 0}.appMeta dt{font-size:.64rem}}
