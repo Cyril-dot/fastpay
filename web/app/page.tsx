@@ -15,24 +15,24 @@ export default function Home(){
  const [s,setS]=useState<Settings|null>(null);
  useEffect(()=>{api('/api/settings').then(r=>r.ok&&setS(r.data));},[]);
  return(<>
-  <header className="wrap topbar"><Logo/>
-   <nav><Link href="/docs">Developers</Link><Link href="/login">Sign in</Link>
-   <Link className="btn" href="/signup">Create account</Link></nav></header>
+  <header className="siteHeader"><div className="wrap headerIn">
+   <Logo/>
+   <nav className="navCenter"><a href="#products">Products</a>
+    <Link href="/docs">Developers</Link><a href="#pricing">Pricing</a></nav>
+   <div className="headerActions"><Link className="signin" href="/login">Sign in</Link>
+    <Link className="btn btnSm" href="/signup">Create account</Link></div>
+  </div></header>
   <div className="hero"><div className="wrap heroGrid">
    <div>
     <span className="pill">PAYMENT INFRASTRUCTURE FOR GHANA</span>
     <h1>Accept payments.<br/><span className="grad">Settle same day.</span></h1>
     <p>One integration for Mobile Money — MTN, Telecel and AirtelTigo. Direct prompt on the customer phone, commission deducted immediately, net amount credited to you.</p>
-    <p style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+    <p className="ctaRow">
      <Link className="btn" href="/signup">Create free account</Link>
      <Link className="btn ghost" href="/dashboard">View the dashboard</Link></p>
     <p className="muted">No setup or monthly fees · Direct MoMo push · Free test mode</p>
-    <div className="networks">
-     {[['MTN','MTN MoMo'],['Telecel','Telecel Cash'],['AirtelTigo','AirtelTigo Money']]
-      .map(([n,label])=>(<div className="network" key={n}><NetworkBadge net={n}/>{label}</div>))}
-    </div>
    </div>
-   <div>
+   <div className="heroVisual">
     <div className="mock">
      <div className="mockRow"><span><span className="dot"/>Available balance</span><b>GH₵ 0.00</b></div>
      <div className="mockRow"><span>Pending settlement</span><b>GH₵ 0.00</b></div>
@@ -46,8 +46,13 @@ export default function Home(){
      <p><span className="btn" style={{padding:'10px 26px'}}>Approve</span></p>
     </div></div>
    </div>
-  </div></div>
-  <section className="block wrap"><h2>Everything you need to get paid</h2>
+  </div>
+   <div className="wrap networks">
+    {[['MTN','MTN MoMo'],['Telecel','Telecel Cash'],['AirtelTigo','AirtelTigo Money']]
+     .map(([n,label])=>(<div className="network" key={n}><NetworkBadge net={n}/><span>{label}</span></div>))}
+   </div>
+  </div>
+  <section className="block wrap" id="products"><h2>Everything you need to get paid</h2>
    <div className="grid">{PRODUCTS.map(([d,t,desc])=>(
     <div className="card prod" key={t}><div className="icon"><Icon d={d}/></div>
      <h3>{t}</h3><p className="muted">{desc}</p></div>))}</div></section>
@@ -67,7 +72,7 @@ export default function Home(){
   -d '{"amount":250,"phone":"0244123456","network":"MTN"}'`}</pre>
    <Link className="btn" href="/docs">Read the API docs</Link>
   </div></section>
-  <section className="block wrap"><h2>Pricing</h2>
+  <section className="block wrap" id="pricing"><h2>Pricing</h2>
    <div className="grid">
     <div className="card stat statCard"><div className="k">Deposits</div>
      <div className="v">{s?s.payinCommissionPct+'%':'—'}</div>
