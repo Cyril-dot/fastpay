@@ -1,5 +1,5 @@
 // Payouts move money: admin token or valid ip_ key required. Never public.
-const {getSettings,payoutFee,payouts}=require('../lib/store');
+const {getSettings,payoutFee,payouts,gateway}=require('../lib/store');
 const ow=require('../lib/onewallet');
 const auth=require('../lib/auth');
 const apikeys=require('../lib/apikeys');
@@ -20,6 +20,8 @@ module.exports=async(req,res)=>{
     const action=(req.body||{}).action;
     if(action==='reject'){p.status='rejected';}
     else if(action==='approve'){
+      if(!gateway().enabled)
+        return res.status(503).json({status:'provider_disabled',error:'Gateway is switched off in Admin Settings — payout stays pending, nothing sent.'});
       if(ow.configured()){const r=await ow.createPayout(Math.round(p.amount*100));
         if(!r.ok)return res.status(r.status).json(r.data);
         p.providerId=r.data.id;p.net=r.data.net_minor/100;}
@@ -45,7 +47,7 @@ module.exports=async(req,res)=>{
   else if(s.payoutMode==='instant'||speed==='instant')status='processing';
   const payout={id:'PO-'+Date.now(),merchantId,amount,fee,net:Math.round((amount-fee)*100)/100,
     phone,network,speed,status,createdAt:new Date().toISOString()};
-  if(status!=='pending_approval'&&ow.configured()){
+  if(status!=='pending_approval'&&ow.configured()&&gateway().enabled){
     const r=await ow.createPayout(Math.round(amount*100));
     if(!r.ok)return res.status(r.status).json(r.data);
     payout.providerId=r.data.id;payout.providerStatus=r.data.status;

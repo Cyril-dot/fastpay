@@ -3,10 +3,10 @@ import {useEffect,useState} from 'react';
 import {Card} from '@/components/ui';
 import {api} from '@/lib/api';
 export default function Page(){
- const [msg,setMsg]=useState('');const [status,setStatus]=useState('not_submitted');
+ const [msg,setMsg]=useState('');const [status,setStatus]=useState('application_pending');
  const [f,setF]=useState({businessName:'',ghanaCard:'',registration:''});
  useEffect(()=>{api('/api/verification').then(r=>{
-  if(r.ok)setStatus(r.data.verification?.status||'not_submitted');});},[]);
+  if(r.ok)setStatus(r.data.verification?.status||'application_pending');});},[]);
  async function submit(){const r=await api('/api/verification',{method:'POST',body:JSON.stringify(f)});
   if(r.ok){setStatus(r.data.verification.status);
    setMsg('Submitted — InstantPay admin will review your documents.');}
@@ -28,6 +28,9 @@ export default function Page(){
    </div>
    <button className="btn" style={{marginTop:16}} onClick={submit}>Submit for verification</button>
    <p className="muted" style={{marginTop:12}}>Status: <strong>{status.replace(/_/g,' ')}</strong>.
-    Test mode works without verification.</p>
+    {status==='verified'?' Live payment links and live keys are unlocked.'
+     :status==='pending_review'?' Admin review in progress — test mode works meanwhile.'
+     :status==='rejected'?' Submit updated documents to apply again.'
+     :' Your application was created at signup. Submit documents above — live payment links unlock after admin approval, test mode works now.'}</p>
   </Card>
  </>);}

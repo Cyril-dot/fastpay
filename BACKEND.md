@@ -39,28 +39,20 @@ Per-merchant overrides live in `merchant_settings` (same fields, nullable — nu
 - Every settings change writes an audit log row (who, old, new, when).
 - Merchant dashboard shows the fees that apply to them before they confirm a payout.
 
-## Live API (in this repo, Vercel functions)
+## Live API (Render service, ingress+API one service)
 - GET  /api/settings            platform settings (payout mode, commissions)
-- PUT  /api/settings            admin only, header x-admin-key = ADMIN_KEY
+- PUT  /api/settings            admin only, header x-admin-token
 - POST /api/payments            {amount, phone, network} -> MoMo prompt, fee + net
 - POST /api/payouts             {amount, phone, network, speed} -> respects admin
                                 payout mode, instant toggle, min payout, auto-approve
 - GET  /api/payouts             payout list
 - POST /api/webhook             provider callback, HMAC x-signature = WEBHOOK_SECRET
 
-## Env vars to set on Vercel (keys only)
-ADMIN_KEY
-WEBHOOK_SECRET
-PROVIDER_API_KEY
-PROVIDER_SECRET
-DATABASE_URL
-
-## Railway API service
-Deploy this repo on Railway as a service: it runs `node server.js` (railway.json),
-health check `/health`. Set env vars on Railway:
-ADMIN_KEY, WEBHOOK_SECRET, PROVIDER_API_KEY, PROVIDER_SECRET, DATABASE_URL,
-CORS_ORIGIN=https://instantpay-flame-sigma.vercel.app
-Frontend points at the Railway domain for /api/* once live.
+## Env vars
+Render backend (key lines only): ADMIN_EMAIL, ADMIN_PASSWORD,
+ADMIN_TOKEN_SECRET, CORS_ORIGIN=https://fastpay-pi.vercel.app,
+DATABASE_URL, DIRECT_DATABASE_URL. Provider keys/webhook secret are
+admin-settings-set, not env. Vercel frontend: BACKEND_URL=<Render URL>.
 
 ## Security (27 Dec 2026 hardening)
 - Admin token HMAC-signed, 12h expiry; login lockout 5 fails/15min; set ADMIN_PASSWORD (default warns loudly).
@@ -80,8 +72,7 @@ Frontend points at the Railway domain for /api/* once live.
   /api/search?q=, /api/webhooks/test, own /api/keys (create/list/revoke), own /api/payouts
 - Admin: GET /api/merchants, POST /api/payouts/decision {id,action:approve|reject}
 - Passwords scrypt-hashed; Ghana Card stored masked+hashed only; API keys SHA-256 hashed.
-- Store is in-memory (DB-shaped rows with merchantId) until DATABASE_URL wiring —
-  accounts/data reset on backend restart. Frontend BACKEND_URL must point at this service.
+- Persistence: see below. Frontend BACKEND_URL must point at this service.
 
 ## Persistence + password reset
 - Set `DATABASE_URL` (pooled, runtime) + `DIRECT_DATABASE_URL` (direct, DDL/migrations) on Render — tables auto-create on startup, no manual SQL: auto-creates `merchants`,
@@ -94,3 +85,48 @@ Frontend points at the Railway domain for /api/* once live.
   delivered via admin notification. `POST /api/auth/reset` consumes it.
 - Login errors distinguish no-account vs wrong-password; email is
   trim/lowercase-normalised at signup and login.
+
+## Application flow + admin ops (27 Dec 2026)
+- Signup creates merchant `status:pending`, `verification.status:application_pending`
+  (application submitted). Merchant submits Ghana Card/business via
+  POST /api/verification -> `pending_review`. Admin GET /api/applications
+  (alias /api/admin/applications, ?status= filter) lists pending merchants
+  + verification; POST /api/merchants/decision (alias /api/applications/decision)
+  {id,action:approve|reject,reason?} admin-only. Approve needs pending_review
+  -> `active`+`verified`; reject -> `rejected`, resubmitting documents reopens
+  to pending/pending_review. GET /api/auth/me carries status+verification.
+- Test creation kept while pending (test keys, payment links `live:false`);
+  live keys 403 and live pay-page/API payments 403 `verification_required`
+  until approved. Links report `live:true` after approval.
+- Gateways: GET /api/gateways (admin) per-gateway selected/enabled/commission
+  + apiKey/providerSecret/webhookSecret set|missing (never values);
+  PUT /api/settings gateways{onewallet:{enabled,commissionPct}} + selectedGateway
+  (unknown gateway 400, never substituted); PUT /api/secrets {gateway:'onewallet',...};
+  POST /api/gateways/test connection check. Disabled gateway blocks payment
+  prompts and payout dispatch honestly (503 provider_disabled).
+- Refunds: POST /api/refunds/request {reference,phone,reason?} public, created
+  only when reference + paying phone match a credited deposit (amount = net
+  credited); duplicate live refund returns existing. GET /api/refunds admin
+  (?status=) / merchant own; POST /api/refunds admin create {reference};
+  POST /api/refunds/decision {id,action} admin — approve claims
+  pending->approved with 5-min send lease, sends via gateway payout, debits
+  merchant ledger once; unconfigured/disabled gateway parks at approved with
+  failureReason, never faked sent.
+- Stuck: payment attempts recorded on prompt; GET /api/stuck (admin) =
+  non-terminal 15+ min or manual_review, with age + lastCreditedAt;
+  POST /api/stuck/recheck {id|reference|intentId|all:true} re-queries gateway,
+  credits succeeded once (ledger dedupe), 503 honest if gateway unconfigured.
+- Settlements: GET /api/settlements merchant own / admin all (?merchantId=) —
+  per-day buckets, availableAt per admin schedule (Same day/T+1/T+2/Weekly,
+  Accra=GMT), summary settled/pending/reserved/refunded/available.
+- Sweep: POST /api/sweep/run (admin) pays each approved merchant's settled
+  available to saved payout MoMo (min payout, manual mode/over-limit ->
+  pending_approval, else queued + gateway dispatch, parked queued on failure),
+  retries queued/parked dispatch, logs run; GET /api/sweep-log + totals.
+- Admin withdraw: GET /api/withdraw (alias /api/admin/withdraw) platform
+  commission balance (fees earned - committed withdrawals; merchant money
+  never withdrawable) + gateway state + saved MoMo; POST {amount,phone?,network?}
+  no commission, max GH₵10,000, Idempotency-Key replay-safe, dispatches via
+  gateway payout or parks approved for sweep retry. Saved MoMo via
+  PUT /api/settings {adminPayoutPhone,adminPayoutNetwork} (admin-only, never public).
+- Refunds/sweeps/attempts persist in the DB snapshot (payment_links.ops).

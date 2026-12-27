@@ -19,13 +19,14 @@ module.exports=async(req,res)=>{
   if(!s)return res.status(401).json({error:'merchant login required'});
   const mid=s.merchantId;
   if(path==='/api/payment-links'){
-    if(req.method==='GET')return res.json({links:own(D.links,s)});
+    if(req.method==='GET')return res.json({links:own(D.links,s).map(l=>({...l,
+      live:M.isApproved(M.byId(l.merchantId))}))});
     if(req.method==='POST'){if(!mid)return res.status(403).json({error:'merchant account required'});
       const amount=v.amount(b.amount);if(!amount)return res.status(400).json({error:'invalid amount'});
       const ref='IP-'+crypto.randomBytes(5).toString('hex').toUpperCase();
       const link={id:D.id('lnk_'),merchantId:mid,amount,desc:String(b.desc||'').slice(0,120),
         ref,url:'/pay?amount='+amount+'&ref='+ref+(b.desc?'&desc='+encodeURIComponent(String(b.desc).slice(0,120)):''),
-        status:'active',createdAt:new Date().toISOString()};
+        status:'active',live:M.isApproved(s.merchant),createdAt:new Date().toISOString()};
       D.links.unshift(link);D.paymentOwners.set(ref,mid);
       return res.status(201).json({link});}
     if(req.method==='DELETE'){const i=D.links.findIndex(l=>l.ref===b.ref&&(s.admin||l.merchantId===mid));
@@ -92,6 +93,7 @@ module.exports=async(req,res)=>{
         ghanaCardMasked:'GHA-••••••'+card.slice(-4),
         ghanaCardHash:crypto.createHash('sha256').update(card.toUpperCase()).digest('hex'),
         registration:String(b.registration||'').slice(0,60),submittedAt:new Date().toISOString()};
+      if(s.merchant.status==='rejected')s.merchant.status='pending'; // resubmission reopens application
       D.notify(mid,'Verification submitted','InstantPay admin will review your documents.');
       D.notify(mid,'Verification to review',s.merchant.businessName,'admin');
       return res.json({verification:{status:'pending_review',businessName:s.merchant.verification.businessName,
@@ -105,7 +107,7 @@ module.exports=async(req,res)=>{
     const paidOut=round2(pays.filter(p=>['processing','paid','queued'].includes(p.status))
       .reduce((a,p)=>a+p.net,0));
     return res.json({available:round2(collected-paidOut),collected,paidOut,
-      volume30:round2(entries.filter(e=>Date.now()-new Date(e.at)<30*864e5)
+      volume30:round2(entries.filter(e=>e.type==='deposit'&&Date.now()-new Date(e.at)<30*864e5)
         .reduce((a,e)=>a+e.gross,0)),count:entries.length,
       byNetwork:['MTN','TELECEL','AIRTELTIGO'].map(n=>({network:n,
         total:round2(entries.filter(e=>e.network===n).reduce((a,e)=>a+e.net,0))}))});}

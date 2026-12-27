@@ -22,7 +22,14 @@ const routes={
   '/api/verification':require('./api/merchant'),'/api/transactions':require('./api/merchant'),
   '/api/balances':require('./api/merchant'),'/api/notifications':require('./api/merchant'),
   '/api/search':require('./api/merchant'),'/api/webhooks/test':require('./api/merchant'),
-  '/api/merchants':require('./api/merchants'),'/api/payouts/decision':require('./api/payouts'),
+  '/api/merchants':require('./api/merchants'),'/api/merchants/decision':require('./api/merchants'),'/api/payouts/decision':require('./api/payouts'),
+  '/api/applications':require('./api/merchants'),'/api/admin/applications':require('./api/merchants'),
+  '/api/applications/decision':require('./api/merchants'),'/api/gateways':require('./api/gateways'),
+  '/api/refunds':require('./api/ops'),'/api/refunds/request':require('./api/ops'),
+  '/api/refunds/decision':require('./api/ops'),'/api/stuck':require('./api/ops'),
+  '/api/stuck/recheck':require('./api/ops'),'/api/settlements':require('./api/ops'),
+  '/api/sweep-log':require('./api/ops'),'/api/sweep/run':require('./api/ops'),
+  '/api/withdraw':require('./api/ops'),'/api/admin/withdraw':require('./api/ops'),
 };
 const server=http.createServer(async(req,res)=>{await db.init();
   res.json=o=>{if(!res.headersSent)res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};

@@ -3,6 +3,9 @@ const secrets=require('../lib/secrets');
 module.exports=(req,res)=>{
   if(!auth.isAdmin(req))return res.status(401).json({error:'admin login required'});
   if(req.method==='GET')return res.json(secrets.status());
-  if(req.method==='PUT'){secrets.set(req.body||{});return res.json(secrets.status());}
+  if(req.method==='PUT'){const b=req.body||{};
+    if(b.gateway!==undefined&&b.gateway!=='onewallet')
+      return res.status(400).json({error:'unknown gateway: '+b.gateway});
+    secrets.set(b);return res.json(secrets.status());}
   res.status(405).json({error:'method not allowed'});
 };

@@ -1,7 +1,14 @@
 // Admin per-gateway test connection. Selected gateway = active, never substituted.
 const auth=require('../lib/auth');const ow=require('../lib/onewallet');const secrets=require('../lib/secrets');
+const {getSettings}=require('../lib/store');
 module.exports=async(req,res)=>{
   if(!auth.isAdmin(req))return res.status(401).json({error:'admin login required'});
+  if(req.method==='GET'){const s=getSettings();const st=secrets.status();
+    return res.json({gateways:[{id:'onewallet',selected:s.selectedGateway==='onewallet',
+      enabled:!!s.gateways?.onewallet?.enabled,
+      commissionPct:s.gateways?.onewallet?.commissionPct??null,
+      apiKey:st.providerApiKey,providerSecret:st.providerSecret,
+      webhookSecret:st.webhookSecret}]});} // set/missing only, never values
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
   const id=(req.body||{}).gateway||'onewallet';
   if(id!=='onewallet')return res.status(400).json({error:'unknown gateway'});

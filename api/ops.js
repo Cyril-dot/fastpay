@@ -1,0 +1,206 @@
+// Admin operations: refunds, stuck payments, sweep, admin withdraw,
+// settlements. Adapted CediLink/PrimeMarket logic on One Wallet:
+// claim-before-send + send lease on refunds, stuck = non-terminal
+// 15+ min, sweep pays settled merchant money to saved MoMo, admin
+// withdraw pulls platform commission balance only, no commission.
+const auth=require('../lib/auth');const M=require('../lib/merchants');
+const ops=require('../lib/ops');const ow=require('../lib/onewallet');
+const ledger=require('../lib/ledger');const v=require('../lib/validate');
+const {getSettings,payouts,gateway,round2}=require('../lib/store');
+const {notify}=require('../lib/data');
+const MAX_WITHDRAW=10000;
+async function dispatchPayout(p){ // gateway payout; parks honestly, never fakes
+  if(!gateway().enabled)return {ok:false,parked:true,detail:'Gateway is switched off in Admin Settings — nothing sent.'};
+  if(!ow.configured())return {ok:false,parked:true,detail:'Gateway not configured — add the gateway key in Admin Settings. Nothing sent.'};
+  try{const r=await ow.createPayout(Math.round(p.amount*100));
+    if(!r.ok)return {ok:false,parked:false,status:r.status,
+      detail:r.data?.error?.message||r.data?.message||('Gateway answered '+r.status)};
+    p.providerId=r.data.id;p.providerStatus=r.data.status;
+    if(Number.isFinite(r.data.net_minor))p.net=r.data.net_minor/100;
+    p.status='processing';return {ok:true};}
+  catch(e){return {ok:false,parked:true,detail:'Gateway unreachable: '+e.message};}}
+module.exports=async(req,res)=>{
+  const path=req.url.split('?')[0],b=req.body||{};
+  const admin=auth.isAdmin(req),merchant=M.fromReq(req);
+
+  /* ---- refunds ---- */
+  if(path==='/api/refunds/request'){
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    if(!b.reference||ops.last9(b.phone).length<9)
+      return res.status(400).json({error:'payment reference and the number you paid with are required'});
+    const r=ops.createRefund({reference:String(b.reference),phone:b.phone,reason:b.reason});
+    if(r.error)return res.status(404).json({error:'We could not match that reference and number to a successful payment. Check both and try again.'});
+    if(r.duplicate)return res.json({refund:{id:r.refund.id,status:r.refund.status},alreadyRequested:true});
+    notify(r.refund.merchantId,'Refund requested',r.refund.reference+' · GH₵ '+r.refund.amount,'admin');
+    return res.status(201).json({refund:{id:r.refund.id,status:'pending',amount:r.refund.amount}});}
+  if(path==='/api/refunds'){
+    if(req.method==='GET'){
+      if(admin){let rows=ops.refunds;
+        if(req.query?.status)rows=rows.filter(r=>r.status===req.query.status);
+        return res.json({refunds:rows});}
+      if(merchant)return res.json({refunds:ops.refunds.filter(r=>r.merchantId===merchant.id)});
+      return res.status(401).json({error:'admin login required'});}
+    if(req.method==='POST'){ // admin create against a credited deposit
+      if(!admin)return res.status(401).json({error:'admin login required'});
+      if(!b.reference)return res.status(400).json({error:'payment reference required'});
+      const r=ops.createRefund({reference:String(b.reference),reason:b.reason,admin:true});
+      if(r.error)return res.status(404).json({error:'no credited payment with that reference'});
+      if(r.duplicate)return res.json({refund:r.refund,alreadyRequested:true});
+      return res.status(201).json({refund:r.refund});}
+    return res.status(405).json({error:'method not allowed'});}
+  if(path==='/api/refunds/decision'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    if(!['approve','reject'].includes(b.action))
+      return res.status(400).json({error:'action must be approve or reject'});
+    const r=ops.refunds.find(x=>x.id===b.id);
+    if(!r)return res.status(404).json({error:'refund not found'});
+    if(b.action==='reject'){
+      if(r.status!=='pending')return res.status(409).json({error:'refund is not awaiting a decision'});
+      r.status='rejected';r.decidedAt=new Date().toISOString();
+      if(r.merchantId)notify(r.merchantId,'Refund rejected',r.reference);
+      return res.json({refund:r});}
+    // approve: claim first (pending -> approved) + 5-min send lease,
+    // so a double-click / second admin can never send twice.
+    const leaseFresh=r.sendStartedAt&&Date.now()-new Date(r.sendStartedAt).getTime()<5*60*1000;
+    if(r.status==='approved'&&!r.refundRef&&leaseFresh)
+      return res.status(409).json({error:'A send for this refund started within the last 5 minutes — it may still be in flight. Check the gateway before trying again.',status:'approved'});
+    if(r.status!=='pending'&&!(r.status==='approved'&&!r.refundRef))
+      return res.status(409).json({error:'refund is not awaiting a decision'});
+    r.status='approved';r.decidedAt=new Date().toISOString();
+    r.sendStartedAt=new Date().toISOString();
+    const send=await dispatchPayout({amount:r.amount});
+    if(!send.ok){r.failureReason=send.detail;
+      return res.json({ok:false,status:'approved',refund:r,message:send.detail});}
+    r.status='sent';r.refundRef='IP-RFD-'+r.id.replace(/^rfd_/,'').slice(0,12).toUpperCase();
+    r.failureReason=null;
+    ledger.debitRefund({refundId:r.id,reference:r.reference,amount:r.amount,merchantId:r.merchantId});
+    if(r.merchantId)notify(r.merchantId,'Refund sent',r.reference+' · GH₵ '+r.amount);
+    return res.json({ok:true,status:'sent',refund:r});}
+
+  /* ---- stuck payments ---- */
+  if(path==='/api/stuck'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    if(req.method!=='GET')return res.status(405).json({error:'method not allowed'});
+    const stuck=ops.stuckList();
+    const last=ledger.entries().filter(e=>e.type==='deposit').at(-1);
+    return res.json({stuck,count:stuck.length,
+      oldestAgeMinutes:stuck.length?Math.max(...stuck.map(s=>s.ageMinutes)):null,
+      lastCreditedAt:last?last.at:null});}
+  if(path==='/api/stuck/recheck'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    const targets=b.all?ops.stuckList()
+      :ops.attempts.filter(a=>a.id===b.id||a.reference===b.reference||a.intentId===b.intentId);
+    if(!targets.length)return res.status(404).json({error:'payment not found'});
+    if(!ow.configured())
+      return res.status(503).json({error:'Gateway not configured — add the gateway key in Admin Settings, then recheck. Nothing was changed.'});
+    const results=[];
+    for(const a of targets){
+      if(!a.intentId){results.push({id:a.id,reference:a.reference,ok:false,
+        detail:'no provider reference on file — cannot recheck with the gateway'});continue;}
+      try{const r=await ow.getPayment(a.intentId);
+        if(!r.ok){results.push({id:a.id,reference:a.reference,ok:false,
+          detail:'Gateway answered '+r.status});continue;}
+        const st=r.data.status;
+        if(st==='succeeded'){
+          const credit=ledger.creditDeposit({reference:r.data.reference||a.reference,
+            amount:(r.data.merchant_amount??r.data.amount)/100,
+            merchantId:a.merchantId,phone:r.data.phone||a.phone,network:r.data.network||a.network});
+          ops.markAttempt({intentId:a.intentId},'succeeded');
+          results.push({id:a.id,reference:a.reference,ok:true,status:'succeeded',
+            credited:!credit.duplicate,net:credit.net??null});}
+        else{ops.markAttempt({intentId:a.intentId},
+            ['failed','cancelled','expired'].includes(st)?st:'pending');
+          results.push({id:a.id,reference:a.reference,ok:true,status:st});}
+      }catch(e){results.push({id:a.id,reference:a.reference,ok:false,detail:e.message});}}
+    return res.json({results});}
+
+  /* ---- settlements (merchant own / admin all) ---- */
+  if(path==='/api/settlements'){
+    if(req.method!=='GET')return res.status(405).json({error:'method not allowed'});
+    if(admin)return res.json(ops.settlementsFor(req.query?.merchantId||null));
+    if(merchant)return res.json(ops.settlementsFor(merchant.id));
+    return res.status(401).json({error:'login required'});}
+
+  /* ---- sweep ---- */
+  if(path==='/api/sweep-log'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    if(req.method!=='GET')return res.status(405).json({error:'method not allowed'});
+    const sent=ops.sweeps.filter(s=>s.status==='sent');
+    return res.json({sweeps:ops.sweeps,totals:{runs:ops.sweeps.length,
+      sentRuns:sent.length,totalSwept:round2(sent.reduce((a,s)=>a+s.total,0))}});}
+  if(path==='/api/sweep/run'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    const s=getSettings(),rows=[];let total=0;
+    for(const m of M._all()){
+      const {summary}=ops.settlementsFor(m.id);
+      const amount=summary.available;
+      if(amount<s.minPayout)continue;
+      if(!M.isApproved(m)){rows.push({merchantId:m.id,amount,status:'skipped',
+        reason:'merchant not approved yet'});continue;}
+      if(!m.payoutPhone){rows.push({merchantId:m.id,amount,status:'skipped',
+        reason:'no saved payout MoMo number'});continue;}
+      const p={id:'PO-'+Date.now()+'-'+rows.length,merchantId:m.id,amount,fee:0,
+        net:amount,phone:m.payoutPhone,network:m.network||'MTN',speed:'standard',
+        source:'sweep',status:(s.payoutMode==='manual'||amount>s.autoApproveLimit)
+          ?'pending_approval':'queued',createdAt:new Date().toISOString()};
+      payouts.unshift(p);
+      let note=null;
+      if(p.status==='queued'){const d=await dispatchPayout(p);
+        if(!d.ok)note=d.detail;} // stays queued, sweep retries later
+      total=round2(total+amount);
+      rows.push({merchantId:m.id,amount,payoutId:p.id,status:p.status,...(note?{note}:{})});
+      notify(m.id,'Settlement sweep','GH₵ '+amount+' · '+p.status);}
+    // retry dispatch of queued payouts (incl. parked admin withdrawals)
+    let dispatched=0;
+    for(const p of payouts.filter(x=>x.status==='queued'||(x.source==='admin_withdrawal'&&x.status==='approved'))){
+      if(rows.some(r=>r.payoutId===p.id))continue;
+      const d=await dispatchPayout(p);if(d.ok)dispatched++;}
+    const run={id:ops.id('swp_'),at:new Date().toISOString(),schedule:s.settlement,
+      merchants:rows,total,dispatched,
+      status:rows.some(r=>['queued','processing'].includes(r.status))?'sent':'completed'};
+    ops.sweeps.unshift(run);
+    return res.json({sweep:run});}
+
+  /* ---- admin withdraw (platform commission balance -> saved MoMo) ---- */
+  if(path==='/api/withdraw'||path==='/api/admin/withdraw'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    const s=getSettings();
+    if(req.method==='GET'){
+      let provider=null;
+      if(ow.configured()){try{const r=await ow.account();
+        provider={ok:r.ok,status:r.status,account:r.ok?r.data:null};}catch(e){
+        provider={ok:false,detail:e.message};}}
+      return res.json({platform:ops.platformBalance(),gatewayEnabled:!!gateway().enabled,
+        gatewayConfigured:ow.configured(),provider,
+        savedMoMo:{phone:s.adminPayoutPhone||'',network:s.adminPayoutNetwork||'MTN'},
+        maxPerWithdrawal:MAX_WITHDRAW,
+        withdrawals:payouts.filter(p=>p.source==='admin_withdrawal')});}
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    const idem=req.headers['idempotency-key'];
+    if(idem){const prev=payouts.find(p=>p.source==='admin_withdrawal'&&p.idempotencyKey===idem);
+      if(prev)return res.json({withdrawal:prev,idempotentReplay:true});}
+    const amount=v.amount(b.amount);
+    if(!amount)return res.status(400).json({error:'invalid amount'});
+    if(amount>MAX_WITHDRAW)
+      return res.status(400).json({error:'A single admin withdrawal is at most GH₵ '+MAX_WITHDRAW+'. Split the amount and try again.'});
+    const phone=v.phone(b.phone||s.adminPayoutPhone);
+    if(!phone)return res.status(400).json({error:'no saved MoMo number — set adminPayoutPhone in settings or send phone'});
+    const network=v.network(b.network||s.adminPayoutNetwork||'MTN');
+    if(!network)return res.status(400).json({error:'network must be MTN, Telecel or AirtelTigo'});
+    const bal=ops.platformBalance();
+    if(amount>bal.available)
+      return res.status(409).json({error:'Platform balance holds GH₵ '+bal.available+' in earned commission — not enough for GH₵ '+amount+'. Nothing was sent.',platform:bal});
+    const p={id:'WD-'+Date.now(),merchantId:null,amount,fee:0,net:amount,phone,network,
+      speed:'standard',source:'admin_withdrawal',status:'approved',
+      ...(idem?{idempotencyKey:idem}:{}),createdAt:new Date().toISOString()};
+    payouts.unshift(p);
+    const d=await dispatchPayout(p);
+    if(!d.ok)return res.json({ok:false,status:p.status,withdrawal:p,
+      message:d.detail+' Withdrawal is parked as approved — run a sweep to retry dispatch.'});
+    return res.json({ok:true,status:p.status,withdrawal:p});}
+
+  res.status(404).json({error:'not found'});
+};

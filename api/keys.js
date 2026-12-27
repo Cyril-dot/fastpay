@@ -9,6 +9,8 @@ module.exports=(req,res)=>{
   if(req.method==='GET')return res.json({keys:apikeys.list(scope)});
   if(req.method==='POST'){
     const mode=(req.body||{}).mode==='test'?'test':'live';
+    if(mode==='live'&&merchant&&!M.isApproved(merchant))
+      return res.status(403).json({error:'live keys unlock after admin approval — create a test key now'});
     return res.json({key:apikeys.issue(mode,merchant?merchant.id:null),mode,
       note:'Copy now — shown once, stored hashed. Use as Authorization: Bearer <key>'});
   }

@@ -676,3 +676,57 @@ body,p,li,td,th{text-align:left;letter-spacing:normal;word-spacing:normal}
  .notesPanel{top:64px;right:12px;left:12px;width:auto}
  .searchResults{max-height:55vh;overflow:auto}
 }
+
+/* ===== v25: professional sidebar ===== */
+.shell{grid-template-columns:264px 1fr;transition:grid-template-columns .2s ease}
+.shellCollapsed{grid-template-columns:78px 1fr}
+.side{position:sticky;top:0;height:100vh;height:100dvh;padding:20px 14px 14px;gap:14px;
+ background:linear-gradient(180deg,#fff,#faf9ff);overflow:hidden}
+.sideTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px}
+.collapseBtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;
+ border:1px solid #eaecf0;background:#fff;border-radius:9px;color:#667085;cursor:pointer;flex:none}
+.collapseBtn:hover{color:#5b21b6;border-color:#d6bbfb;background:#f4f3ff}
+.collapseBtn svg{transition:transform .2s ease}
+.shellCollapsed .collapseBtn svg{transform:rotate(180deg)}
+.sideBadge{align-self:flex-start;margin-left:6px}
+.sideNav{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;
+ gap:18px;padding:2px 2px 8px;scrollbar-width:thin;scrollbar-color:#d0d5dd transparent}
+.sideSec{display:flex;flex-direction:column;gap:3px}
+.sideSecLabel{margin:0 10px 6px;font-size:.68rem;font-weight:800;letter-spacing:.12em;
+ text-transform:uppercase;color:#98a2b3}
+.side nav a.sideLink{display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:11px;
+ font-size:.94rem;font-weight:600;color:#344054;white-space:nowrap;position:relative}
+.side nav a.sideLink svg{flex:none;color:#667085}
+.side nav a.sideLink:hover{background:#f4f3ff;color:#5b21b6}
+.side nav a.sideLink:hover svg{color:#5b21b6}
+.side nav a.sideLink.sideOn{background:#5b21b6;color:#fff;box-shadow:0 6px 14px -6px rgba(91,33,182,.55)}
+.side nav a.sideLink.sideOn svg{color:#fff}
+.sideUser{display:flex;align-items:center;gap:10px;padding:12px 8px 4px;
+ border-top:1px solid #eaecf0;min-width:0}
+.sideAvatar{flex:none}
+.sideUserText{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.3}
+.sideUserText b{font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sideUserText small{color:#667085;font-size:.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.signoutBtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
+ border-radius:9px;color:#667085;flex:none}
+.signoutBtn:hover{background:#fef3f2;color:#b42318}
+.shellCollapsed .side{padding:20px 10px 14px}
+.shellCollapsed .sideTop{flex-direction:column;gap:12px}
+.shellCollapsed .side .brand span,.shellCollapsed .sideBadge,.shellCollapsed .sideSecLabel,
+.shellCollapsed .sideLink span,.shellCollapsed .sideUserText{display:none}
+.shellCollapsed .side nav a.sideLink{justify-content:center;padding:11px 0}
+.shellCollapsed .sideUser{flex-direction:column;gap:8px}
+.moreLink{display:flex!important;align-items:center;gap:12px}
+.moreLink svg{color:#667085;flex:none}
+.moreLink.moreOn svg{color:#5b21b6}
+.moreSignout svg{color:#b42318}
+@media(max-width:760px){.side{display:none}}
+/* v26: tables stack on phone, never clipped */
+@media(max-width:640px){
+ .tableWrap{overflow-x:visible;margin:0;padding:0}
+ .tbl{min-width:0}
+ .tbl thead{display:none}
+ .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+ .tbl tr{border:1px solid #eaecf0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}
+ .tbl td{border:0;padding:4px 0;white-space:normal;overflow-wrap:anywhere}
+}

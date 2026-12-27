@@ -123,6 +123,55 @@ export default function AdminSettings(){
     Changes apply on save — no redeploy.</p></div>
   {msg&&<div className={msg.ok?'toast ok':'toast err'} role="status">{msg.text}</div>}
 
+  <Card title="Active gateway — applies to all merchants">
+   <p className="secDesc">Admin picks the gateway every merchant payment
+    routes through. Selected = active, never substituted. Keys and webhook
+    secret are set here per gateway — merchants never see the gateway name
+    or its keys.</p>
+   <div className="toggleRow">
+    <div><b>One Wallet</b>
+     <small>{gw.enabled?'ON — selected, payments route here. Direct MoMo push, MTN / Telecel / AirtelTigo.'
+      :'OFF — payments honestly return provider disabled.'}
+      {secretStatus?.providerApiKey==='set'?' Key set.':' No key set yet.'}</small></div>
+    <label className="switch" aria-label="One Wallet enabled">
+     <input type="checkbox" checked={gw.enabled} disabled={busy==='gateway'}
+      onChange={e=>saveGateway({enabled:e.target.checked})}/><i/></label>
+   </div>
+   <div className="setgrid" style={{marginTop:14}}>
+    <label>Gateway commission override (%)<input className="inp" type="number" step="0.1" min="0"
+     value={gwPct} placeholder={gw.commissionPct===null||gw.commissionPct===undefined
+      ?'Platform default':String(gw.commissionPct)}
+     onChange={e=>setGwPct(e.target.value)}/></label>
+   </div>
+   <div className="saveBar">
+    <button className="btn ghost" disabled={busy==='gateway'}
+     onClick={()=>saveGateway({commissionPct:gwPct===''?null:parseFloat(gwPct)})}>
+     Save gateway commission</button>
+    <button className="btn" disabled={busy==='gwtest'} onClick={testGateway}>
+     {busy==='gwtest'?'Testing…':'Test connection'}</button>
+   </div>
+  </Card>
+
+  <Card title="Gateway credentials & webhook secret">
+   <p className="secDesc">One Wallet rail keys, set here in admin — never in
+    env, never shown again after saving. Blank fields keep their saved value.</p>
+   <div className="setgrid">
+    {sec('providerApiKey','Provider API key')}
+    {sec('providerSecret','Provider API secret')}
+    {sec('providerBaseUrl','Provider base URL','text','https://www.onenwallet.com/v1')}
+    {sec('webhookSecret','Webhook secret')}
+    {sec('merchantWebhookUrl','Merchant webhook URL','text','https://merchant.example.com/webhook')}
+   </div>
+   <p className="secDesc">Webhook endpoint — register this URL with the
+    gateway provider: <code>https://fastpay-ohhb.onrender.com/api/webhook</code></p>
+   <div className="saveBar">
+    <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>
+     {busy==='secrets'?'Saving…':'Save keys'}</button>
+    <p className="muted">No provider key = payments honestly return
+     provider not configured.</p>
+   </div>
+  </Card>
+
   <Card title="Payout & commission">
    <p className="secDesc">Platform defaults for every merchant.
     Deposit commission is deducted immediately when money enters —
@@ -204,52 +253,6 @@ export default function AdminSettings(){
       </tr>))}
     </tbody></table>)
    :<Empty text="No merchant overrides yet — everyone is on platform default"/>}
-  </Card>
-
-  <Card title="Gateways">
-   <p className="secDesc">Each gateway has its own toggle, keys and test.
-    The selected gateway is the active route — never substituted.
-    Customers never see the gateway name.</p>
-   <div className="toggleRow">
-    <div><b>One Wallet</b>
-     <small>{gw.enabled?'ON — selected, payments route here. Direct MoMo push, MTN / Telecel / AirtelTigo.'
-      :'OFF — payments honestly return provider disabled.'}
-      {secretStatus?.providerApiKey==='set'?' Key set.':' No key set yet.'}</small></div>
-    <label className="switch" aria-label="One Wallet enabled">
-     <input type="checkbox" checked={gw.enabled} disabled={busy==='gateway'}
-      onChange={e=>saveGateway({enabled:e.target.checked})}/><i/></label>
-   </div>
-   <div className="setgrid" style={{marginTop:14}}>
-    <label>Gateway commission override (%)<input className="inp" type="number" step="0.1" min="0"
-     value={gwPct} placeholder={gw.commissionPct===null||gw.commissionPct===undefined
-      ?'Platform default':String(gw.commissionPct)}
-     onChange={e=>setGwPct(e.target.value)}/></label>
-   </div>
-   <div className="saveBar">
-    <button className="btn ghost" disabled={busy==='gateway'}
-     onClick={()=>saveGateway({commissionPct:gwPct===''?null:parseFloat(gwPct)})}>
-     Save gateway commission</button>
-    <button className="btn" disabled={busy==='gwtest'} onClick={testGateway}>
-     {busy==='gwtest'?'Testing…':'Test connection'}</button>
-   </div>
-  </Card>
-
-  <Card title="Provider keys & webhook">
-   <p className="secDesc">One Wallet rail keys, set here in admin — never in
-    env, never shown again after saving. Blank fields keep their saved value.</p>
-   <div className="setgrid">
-    {sec('providerApiKey','Provider API key')}
-    {sec('providerSecret','Provider API secret')}
-    {sec('providerBaseUrl','Provider base URL','text','https://www.onenwallet.com/v1')}
-    {sec('webhookSecret','Webhook secret')}
-    {sec('merchantWebhookUrl','Merchant webhook URL','text','https://merchant.example.com/webhook')}
-   </div>
-   <div className="saveBar">
-    <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>
-     {busy==='secrets'?'Saving…':'Save keys'}</button>
-    <p className="muted">No provider key = payments honestly return
-     provider not configured.</p>
-   </div>
   </Card>
 
   <Card title="InstantPay API keys">

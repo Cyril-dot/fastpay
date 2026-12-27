@@ -11,9 +11,9 @@ export default function Signup(){
   const r=await api('/api/auth/signup',{method:'POST',body:JSON.stringify(f)});
   setBusy(false);
   if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token,true);
-   location.href='/dashboard';}
+   location.href='/dashboard/verification';}
   else setMsg(r.data.error||'Could not create account — try again.');}
- return(<AuthShell title="Create your account" sub="Accept Mobile Money payments in Ghana. Settle net, same day."
+ return(<AuthShell title="Create your account" sub="Apply to accept Mobile Money in Ghana. Your application is submitted for admin approval."
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
    Already have an account? <Link href="/login" className="authLink">Sign in</Link></p>}>
   {msg&&<div className="toast err">{msg}</div>}

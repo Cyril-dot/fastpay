@@ -6,7 +6,7 @@ const apikeys=require('../lib/apikeys');
 const secrets=require('../lib/secrets');
 const v=require('../lib/validate');
 const auth=require('../lib/auth');const crypto=require('crypto');
-const D=require('../lib/data');
+const D=require('../lib/data');const M=require('../lib/merchants');const ops=require('../lib/ops');
 const idem=new Map();const phoneHits=new Map();
 const intentToken=id=>crypto.createHmac('sha256',auth.TOKEN_SECRET).update('intent:'+id).digest('base64url');
 const intentOk=(id,t)=>{try{return crypto.timingSafeEqual(Buffer.from(intentToken(id)),Buffer.from(String(t||'')));}catch{return false;}}; // Idempotency-Key/reference -> response (in-memory)
@@ -37,10 +37,13 @@ module.exports=async(req,res)=>{
     if(!authed&&!intentOk(req.query?.intentId||b.intentId,req.query?.intentToken||b.intentToken))
       return res.status(401).json({error:'intent token required'});
     const r=await ow.getPayment(req.query?.intentId||b.intentId);
-    if(r.ok&&r.data.status==='succeeded')
+    if(r.ok&&r.data.status==='succeeded'){
       ledger.creditDeposit({reference:r.data.reference,phone:r.data.phone,network:r.data.network,
         merchantId:D.paymentOwners.get(r.data.reference)||keyRec?.merchantId||null,
         amount:(r.data.merchant_amount??r.data.amount)/100});
+      ops.markAttempt({intentId:req.query?.intentId||b.intentId},'succeeded');}
+    else if(r.ok&&['failed','cancelled','expired'].includes(r.data.status))
+      ops.markAttempt({intentId:req.query?.intentId||b.intentId},r.data.status);
     return res.status(r.status).json(r.data);
   }
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
@@ -52,10 +55,16 @@ module.exports=async(req,res)=>{
   if(!ref)return res.status(400).json({error:'invalid reference'});
   const idemKey=req.headers['idempotency-key']||ref;
   if(idem.has(idemKey))return res.json({...idem.get(idemKey),idempotentReplay:true});
+  const merchantId=keyRec?.merchantId||D.paymentOwners.get(ref)||null;
+  const owner=merchantId?M.byId(merchantId):null;
+  const isTest=keyRec?.mode==='test';
+  // Live money only after admin approval; test keys/links still work.
+  if(owner&&!isTest&&!M.isApproved(owner))
+    return res.status(403).json({status:'verification_required',merchantStatus:owner.status,
+      error:'This business is not verified yet — live payments unlock after admin approval. Test mode works now.'});
   const now=Date.now(),ph=(phoneHits.get(phone)||[]).filter(t=>now-t<60000);
   if(ph.length>=5)return res.status(429).json({error:'too many prompts to this number — wait a minute'});
   ph.push(now);phoneHits.set(phone,ph);
-  const merchantId=keyRec?.merchantId||D.paymentOwners.get(ref)||null;
   const fee=payinFee(amount,merchantId); // server-side only, client fee/net ignored
   if(!gateway().enabled)
     return res.status(503).json({status:'provider_disabled',
@@ -76,6 +85,8 @@ module.exports=async(req,res)=>{
     feeChargedToCustomer:d.fee_charged_to_customer/100,
     commissionDeducted:'immediately on credit'};
   if(merchantId)D.paymentOwners.set(ref,merchantId);
+  ops.recordAttempt({intentId:d.id,reference:ref,merchantId,amount,fee,phone,network,
+    status:out.status==='otp_required'?'otp_required':'pending'});
   idem.set(idemKey,out);
   res.json(out);
 };

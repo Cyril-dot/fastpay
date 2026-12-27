@@ -1,19 +1,29 @@
 const {getSettings,setSettings}=require('../lib/store');
-const auth=require('../lib/auth');
+const auth=require('../lib/auth');const v=require('../lib/validate');
 module.exports=(req,res)=>{
   if(req.method==='GET'){const s=getSettings();
     if(auth.isAdmin(req))return res.json(s);
-    const {merchantCommissions,...pub}=s;return res.json(pub);} // per-merchant rates admin-only
+    const {merchantCommissions,adminPayoutPhone,adminPayoutNetwork,...pub}=s;return res.json(pub);} // per-merchant rates + admin MoMo admin-only
   if(req.method==='PUT'){
     if(!auth.isAdmin(req))return res.status(401).json({error:'admin login required'});
     const b=req.body||{},patch={};
     if(['manual','scheduled','instant'].includes(b.payoutMode))patch.payoutMode=b.payoutMode;
     if(['Same day','T+1','T+2','Weekly'].includes(b.settlement))patch.settlement=b.settlement;
     if(typeof b.instantEnabled==='boolean')patch.instantEnabled=b.instantEnabled;
-    if(b.selectedGateway==='onewallet')patch.selectedGateway='onewallet';
+    if(b.selectedGateway!==undefined){
+      if(b.selectedGateway!=='onewallet')
+        return res.status(400).json({error:'unknown gateway — selected gateway is never substituted'});
+      patch.selectedGateway='onewallet';}
+    if(b.adminPayoutPhone!==undefined){if(b.adminPayoutPhone==='')patch.adminPayoutPhone='';
+      else{const p=v.phone(b.adminPayoutPhone);if(!p)
+        return res.status(400).json({error:'invalid admin payout MoMo number'});patch.adminPayoutPhone=p;}}
+    if(b.adminPayoutNetwork!==undefined){const n=v.network(b.adminPayoutNetwork);if(!n)
+      return res.status(400).json({error:'network must be MTN, Telecel or AirtelTigo'});
+      patch.adminPayoutNetwork={MTN:'MTN',TELECEL:'Telecel',AIRTELTIGO:'AirtelTigo'}[n];}
     if(b.gateways&&typeof b.gateways==='object'){patch.gateways={};
       for(const [id,g] of Object.entries(b.gateways).slice(0,20)){
-        if(!/^[a-z0-9_-]{1,32}$/.test(id)||!g||typeof g!=='object')continue;
+        if(id!=='onewallet')return res.status(400).json({error:'unknown gateway: '+id});
+        if(!g||typeof g!=='object')continue;
         patch.gateways[id]={enabled:g.enabled===true,
           commissionPct:Number.isFinite(+g.commissionPct)&&g.commissionPct!==null&&g.commissionPct!==''
             ?Math.min(100,Math.max(0,+g.commissionPct)):null};}}

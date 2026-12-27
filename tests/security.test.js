@@ -318,3 +318,248 @@ test('db snapshot/restore round-trip survives restart shape',async()=>{
     body:{email:'settings@test.gh',password:'new-password-456'}});
   assert.equal(relogin.status,200);
 });
+
+/* ---- application flow + gateway admin + ops (refunds/stuck/sweep/
+   withdraw/settlements), CediLink/PrimeMarket logic on One Wallet ---- */
+const ops=require('../lib/ops');
+let appMt,appMid,appLinkRef;
+test('APPLICATION FLOW: signup pending -> docs -> reject -> resubmit -> approve live',async()=>{
+  const r=await call('/api/auth/signup',{method:'POST',body:{
+    businessName:'Apply Biz',email:'apply@test.gh',phone:'0241234570',password:'apply-pass-123'}});
+  assert.equal(r.status,201);
+  assert.equal(r.data.merchant.status,'pending');
+  assert.equal(r.data.merchant.verification.status,'application_pending');
+  appMt=r.data.token;appMid=r.data.merchant.id;
+  const H={'x-merchant-token':appMt},A={'x-admin-token':token};
+  const me=await call('/api/auth/me',{headers:H});
+  assert.equal(me.data.merchant.status,'pending'); // status visible to merchant
+  // admin applications queue (pending merchants + verification), admin only
+  assert.equal((await call('/api/applications')).status,401);
+  assert.equal((await call('/api/applications',{headers:H})).status,401);
+  let apps=await call('/api/applications',{headers:A});
+  assert.ok(apps.data.applications.some(m=>m.id===appMid&&m.verification));
+  assert.ok(!JSON.stringify(apps.data).includes('ghanaCardHash'));
+  // approve before documents = 409
+  assert.equal((await call('/api/merchants/decision',{method:'POST',headers:A,
+    body:{id:appMid,action:'approve'}})).status,409);
+  assert.equal((await call('/api/merchants/decision',{method:'POST',headers:H,
+    body:{id:appMid,action:'approve'}})).status,401); // merchant cannot decide
+  // test creation kept, live blocked: test key ok, live key 403, link not live
+  assert.equal((await call('/api/keys',{method:'POST',headers:H,body:{mode:'test'}})).status,200);
+  assert.equal((await call('/api/keys',{method:'POST',headers:H,body:{mode:'live'}})).status,403);
+  const link=await call('/api/payment-links',{method:'POST',headers:H,body:{amount:25,desc:'Apply order'}});
+  assert.equal(link.status,201);assert.equal(link.data.link.live,false);
+  appLinkRef=link.data.link.ref;
+  const pay=await call('/api/payments',{method:'POST',
+    body:{amount:25,phone:'0241234571',network:'MTN',reference:appLinkRef}});
+  assert.equal(pay.status,403);assert.equal(pay.data.status,'verification_required');
+  // submit documents -> pending_review, still pending
+  const ver=await call('/api/verification',{method:'POST',headers:H,
+    body:{businessName:'Apply Biz',ghanaCard:'GHA-987654321-0',registration:'REG9'}});
+  assert.equal(ver.data.verification.status,'pending_review');
+  apps=await call('/api/applications?status=pending_review',{headers:A});
+  assert.ok(apps.data.applications.some(m=>m.id===appMid));
+  // reject -> rejected; resubmit reopens; approve -> active + verified
+  const rej=await call('/api/applications/decision',{method:'POST',headers:A,
+    body:{id:appMid,action:'reject',reason:'Blurry card'}});
+  assert.equal(rej.data.merchant.status,'rejected');
+  assert.equal(rej.data.merchant.verification.status,'rejected');
+  await call('/api/verification',{method:'POST',headers:H,
+    body:{businessName:'Apply Biz',ghanaCard:'GHA-987654321-0',registration:'REG9'}});
+  const me2=await call('/api/auth/me',{headers:H});
+  assert.equal(me2.data.merchant.status,'pending');
+  assert.equal(me2.data.merchant.verification.status,'pending_review');
+  const ok=await call('/api/merchants/decision',{method:'POST',headers:A,
+    body:{id:appMid,action:'approve'}});
+  assert.equal(ok.data.merchant.status,'active');
+  assert.equal(ok.data.merchant.verification.status,'verified');
+  apps=await call('/api/applications',{headers:A});
+  assert.ok(!apps.data.applications.some(m=>m.id===appMid));
+  assert.equal((await call('/api/keys',{method:'POST',headers:H,body:{mode:'live'}})).status,200);
+  const links=await call('/api/payment-links',{headers:H});
+  assert.equal(links.data.links.find(l=>l.ref===appLinkRef).live,true);
+  // live payment now passes approval gate (503 = gateway key unset, honest)
+  secrets._reset();
+  const pay2=await call('/api/payments',{method:'POST',
+    body:{amount:25,phone:'0241234571',network:'MTN',reference:appLinkRef}});
+  assert.equal(pay2.status,503);assert.equal(pay2.data.status,'provider_not_configured');
+});
+test('GATEWAY ADMIN: per-gateway list/keys/webhook secret/toggle, unknown rejected',async()=>{
+  const A={'x-admin-token':token};
+  assert.equal((await call('/api/gateways')).status,401);
+  const g=await call('/api/gateways',{headers:A});
+  assert.equal(g.data.gateways.length,1);
+  assert.equal(g.data.gateways[0].id,'onewallet');
+  assert.equal(g.data.gateways[0].selected,true);
+  assert.equal(g.data.gateways[0].enabled,true);
+  assert.equal(g.data.gateways[0].apiKey,'missing');
+  assert.equal((await call('/api/settings',{method:'PUT',headers:A,
+    body:{gateways:{bogus:{enabled:true}}}})).status,400);
+  assert.equal((await call('/api/settings',{method:'PUT',headers:A,
+    body:{selectedGateway:'bogus'}})).status,400); // never substituted
+  assert.equal((await call('/api/secrets',{method:'PUT',headers:A,
+    body:{gateway:'bogus',webhookSecret:'x'}})).status,400);
+  const sec=await call('/api/secrets',{method:'PUT',headers:A,
+    body:{gateway:'onewallet',webhookSecret:'whsec-ops'}});
+  assert.equal(sec.data.webhookSecret,'set');
+  assert.ok(!JSON.stringify(sec.data).includes('whsec-ops')); // value never returned
+  const g2=await call('/api/gateways',{headers:A});
+  assert.equal(g2.data.gateways[0].webhookSecret,'set');
+  secrets._reset();
+});
+test('REFUNDS: match ref+phone, duplicate, claim+lease, parked then sent once',async()=>{
+  const A={'x-admin-token':token},H={'x-merchant-token':appMt};
+  ledger.creditDeposit({reference:'OPS-REF-1',amount:200,phone:'0241234572',
+    network:'MTN',merchantId:appMid}); // 2% gateway commission -> net 196
+  assert.equal((await call('/api/refunds/request',{method:'POST',
+    body:{reference:'OPS-REF-1',phone:'0249999999'}})).status,404); // wrong phone
+  const r=await call('/api/refunds/request',{method:'POST',
+    body:{reference:'OPS-REF-1',phone:'0241234572',reason:'wrong item'}});
+  assert.equal(r.status,201);assert.equal(r.data.refund.amount,196);
+  const dup=await call('/api/refunds/request',{method:'POST',
+    body:{reference:'OPS-REF-1',phone:'0241234572'}});
+  assert.equal(dup.data.alreadyRequested,true);assert.equal(dup.data.refund.id,r.data.refund.id);
+  assert.equal((await call('/api/refunds')).status,401);
+  assert.ok((await call('/api/refunds',{headers:A})).data.refunds.some(x=>x.id===r.data.refund.id));
+  assert.ok((await call('/api/refunds',{headers:H})).data.refunds.every(x=>x.merchantId===appMid));
+  // reject path (admin-created)
+  ledger.creditDeposit({reference:'OPS-REF-2',amount:100,phone:'0241234573',merchantId:appMid});
+  const r2=await call('/api/refunds',{method:'POST',headers:A,body:{reference:'OPS-REF-2'}});
+  assert.equal(r2.status,201);
+  assert.equal((await call('/api/refunds/decision',{method:'POST',headers:H,
+    body:{id:r2.data.refund.id,action:'reject'}})).status,401);
+  const rej=await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r2.data.refund.id,action:'reject'}});
+  assert.equal(rej.data.refund.status,'rejected');
+  assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r2.data.refund.id,action:'reject'}})).status,409);
+  // approve with gateway unconfigured: parked approved, never faked sent
+  const parked=await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'approve'}});
+  assert.equal(parked.data.ok,false);assert.equal(parked.data.status,'approved');
+  assert.match(parked.data.message,/not configured/);
+  // send lease blocks immediate retry (double-send guard)
+  assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'approve'}})).status,409);
+  // lease expired + gateway configured (mocked): sent once, ledger debited
+  ops.refunds.find(x=>x.id===r.data.refund.id).sendStartedAt=new Date(Date.now()-6*60000).toISOString();
+  secrets.set({providerApiKey:'ok_live_'+'a'.repeat(24)});
+  const realFetch=global.fetch,bal0=ledger.balance();
+  global.fetch=(url,o)=>String(url).includes('onenwallet.com')
+    ?Promise.resolve({ok:true,status:200,json:async()=>({id:'po_rfd1',net_minor:19600,status:'processing'})})
+    :realFetch(url,o);
+  try{
+    const sent=await call('/api/refunds/decision',{method:'POST',headers:A,
+      body:{id:r.data.refund.id,action:'approve'}});
+    assert.equal(sent.data.status,'sent');assert.ok(sent.data.refund.refundRef);
+    assert.equal(ledger.balance(),Math.round((bal0-196)*100)/100);
+    assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
+      body:{id:r.data.refund.id,action:'approve'}})).status,409); // no second send
+  }finally{global.fetch=realFetch;secrets._reset();}
+});
+test('STUCK: 15min+ non-terminal + manual review, recheck credits once',async()=>{
+  const A={'x-admin-token':token};
+  ops.recordAttempt({intentId:'pi_stuck1',reference:'OPS-STUCK-1',merchantId:appMid,
+    amount:100,phone:'0241234574',status:'pending',
+    createdAt:new Date(Date.now()-20*60000).toISOString()});
+  ops.recordAttempt({intentId:'pi_fresh1',reference:'OPS-FRESH-1',merchantId:appMid,
+    amount:10,status:'pending'});
+  ops.recordAttempt({intentId:'pi_rev1',reference:'OPS-REV-1',merchantId:appMid,
+    amount:10,status:'manual_review'});
+  assert.equal((await call('/api/stuck')).status,401);
+  const s=await call('/api/stuck',{headers:A});
+  const refs=s.data.stuck.map(x=>x.reference);
+  assert.ok(refs.includes('OPS-STUCK-1')&&refs.includes('OPS-REV-1'));
+  assert.ok(!refs.includes('OPS-FRESH-1'));
+  assert.ok(s.data.stuck.find(x=>x.reference==='OPS-STUCK-1').ageMinutes>=20);
+  assert.equal((await call('/api/stuck/recheck',{method:'POST',headers:A,
+    body:{reference:'NOPE-404'}})).status,404);
+  assert.equal((await call('/api/stuck/recheck',{method:'POST',headers:A,
+    body:{reference:'OPS-STUCK-1'}})).status,503); // gateway unconfigured, honest
+  secrets.set({providerApiKey:'ok_live_'+'b'.repeat(24)});
+  const realFetch=global.fetch,bal0=ledger.balance();
+  global.fetch=(url,o)=>String(url).includes('onenwallet.com')
+    ?Promise.resolve({ok:true,status:200,json:async()=>({id:'pi_stuck1',status:'succeeded',
+      reference:'OPS-STUCK-1',merchant_amount:10000,phone:'0241234574',network:'MTN'})})
+    :realFetch(url,o);
+  try{
+    const rc=await call('/api/stuck/recheck',{method:'POST',headers:A,body:{reference:'OPS-STUCK-1'}});
+    assert.equal(rc.data.results[0].status,'succeeded');
+    assert.equal(rc.data.results[0].credited,true);
+    assert.equal(ledger.balance(),Math.round((bal0+98)*100)/100); // 100 - 2%
+    const rc2=await call('/api/stuck/recheck',{method:'POST',headers:A,body:{reference:'OPS-STUCK-1'}});
+    assert.equal(rc2.data.results[0].credited,false); // dedupe, never twice
+    assert.equal(ledger.balance(),Math.round((bal0+98)*100)/100);
+  }finally{global.fetch=realFetch;secrets._reset();}
+  const s2=await call('/api/stuck',{headers:A});
+  assert.ok(!s2.data.stuck.some(x=>x.reference==='OPS-STUCK-1'));
+});
+test('SETTLEMENTS + SWEEP: timing buckets, sweep pays settled once, log kept',async()=>{
+  const A={'x-admin-token':token},H={'x-merchant-token':appMt};
+  await call('/api/auth/profile',{method:'PUT',headers:H,
+    body:{payoutPhone:'0241234570',network:'MTN',payoutName:'Apply Biz'}});
+  const e=ledger.creditDeposit({reference:'OPS-SETTLE-1',amount:500,phone:'0241234575',
+    network:'MTN',merchantId:appMid});
+  e.at=new Date(Date.now()-2*864e5).toISOString(); // collected 2 days ago, T+1 settled
+  assert.equal((await call('/api/settlements')).status,401);
+  const mine=await call('/api/settlements',{headers:H});
+  assert.equal(mine.data.summary.schedule,'T+1');
+  assert.ok(mine.data.settlements.some(x=>x.status==='settled'&&x.net>=490));
+  assert.ok(mine.data.settlements.some(x=>x.status==='pending')); // today opens tomorrow
+  assert.ok(mine.data.summary.available>=10);
+  const avail=mine.data.summary.available;
+  const all=await call('/api/settlements?merchantId='+appMid,{headers:A});
+  assert.equal(all.data.summary.available,avail);
+  assert.equal((await call('/api/sweep/run',{method:'POST',headers:H,body:{}})).status,401);
+  const run=await call('/api/sweep/run',{method:'POST',headers:A,body:{}});
+  const row=run.data.sweep.merchants.find(x=>x.merchantId===appMid);
+  assert.ok(row);assert.equal(row.amount,avail);
+  assert.ok(['queued','processing','pending_approval'].includes(row.status));
+  // second sweep: reserved, nothing left to sweep for this merchant
+  const run2=await call('/api/sweep/run',{method:'POST',headers:A,body:{}});
+  assert.ok(!run2.data.sweep.merchants.some(x=>x.merchantId===appMid&&x.payoutId));
+  const log=await call('/api/sweep-log',{headers:A});
+  assert.ok(log.data.sweeps.length>=2);assert.ok(log.data.totals.totalSwept>=avail);
+  assert.equal((await call('/api/sweep-log')).status,401);
+});
+test('ADMIN WITHDRAW: platform commission only, saved MoMo, parked + idempotent',async()=>{
+  const A={'x-admin-token':token},H={'x-merchant-token':appMt};
+  assert.equal((await call('/api/withdraw')).status,401);
+  assert.equal((await call('/api/withdraw',{headers:H})).status,401);
+  const w=await call('/api/withdraw',{headers:A});
+  assert.ok(w.data.platform.available>5);
+  assert.equal(w.data.platform.available,
+    Math.round((w.data.platform.feesEarned-w.data.platform.withdrawn)*100)/100);
+  await call('/api/settings',{method:'PUT',headers:A,
+    body:{adminPayoutPhone:'0241234576',adminPayoutNetwork:'MTN'}});
+  const pub=await call('/api/settings');
+  assert.equal(pub.data.adminPayoutPhone,undefined); // saved MoMo never public
+  assert.equal((await call('/api/withdraw',{method:'POST',headers:A,
+    body:{amount:10001}})).status,400); // per-withdrawal cap
+  assert.equal((await call('/api/withdraw',{method:'POST',headers:A,
+    body:{amount:w.data.platform.available+100}})).status,409); // merchant money untouched
+  const idem={'Idempotency-Key':'wd-test-1'};
+  const r=await call('/api/withdraw',{method:'POST',headers:{...A,...idem},body:{amount:5}});
+  assert.equal(r.data.ok,false); // gateway unconfigured: parked, not faked
+  assert.equal(r.data.withdrawal.status,'approved');
+  assert.equal(r.data.withdrawal.phone,'0241234576'); // saved MoMo used
+  assert.equal(r.data.withdrawal.fee,0); // no commission on platform withdraw
+  const replay=await call('/api/withdraw',{method:'POST',headers:{...A,...idem},body:{amount:5}});
+  assert.equal(replay.data.withdrawal.id,r.data.withdrawal.id);
+  assert.equal(replay.data.idempotentReplay,true);
+  const w2=await call('/api/withdraw',{headers:A});
+  assert.equal(w2.data.platform.available,
+    Math.round((w.data.platform.available-5)*100)/100);
+});
+test('AUTH MATRIX ops routes unauthenticated = 401',async()=>{
+  const cases=[['GET','/api/applications'],['POST','/api/applications/decision'],
+    ['GET','/api/gateways'],['GET','/api/refunds'],['POST','/api/refunds'],
+    ['POST','/api/refunds/decision'],['GET','/api/stuck'],['POST','/api/stuck/recheck'],
+    ['GET','/api/settlements'],['GET','/api/sweep-log'],['POST','/api/sweep/run'],
+    ['GET','/api/withdraw'],['POST','/api/withdraw'],['GET','/api/admin/withdraw']];
+  for(const [m,p] of cases){
+    const r=await call(p,{method:m,body:m==='GET'?undefined:{}});
+    assert.equal(r.status,401,m+' '+p+' got '+r.status);}
+  // public refund request validates, leaks nothing
+  assert.equal((await call('/api/refunds/request',{method:'POST',body:{}})).status,400);
+});

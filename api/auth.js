@@ -15,7 +15,7 @@ module.exports=(req,res)=>{
       return res.status(400).json({error:'password must be at least 8 characters'});
     const r=M.create({businessName:b.businessName,email:b.email,phone,password:b.password});
     if(r.error)return res.status(r.status).json({error:r.error});
-    notify(r.merchant.id,'Welcome to InstantPay','Your merchant account is live. Create a payment link or API key to start collecting.');
+    notify(r.merchant.id,'Application submitted','Your InstantPay application is pending. Submit your Ghana Card and business details for verification — live payments unlock after admin approval. Test mode works now.');
     notify(r.merchant.id,'New merchant signup',r.merchant.businessName+' ('+r.merchant.email+')','admin');
     return res.status(201).json({merchant:M.pub(r.merchant),...M.issueToken(r.merchant)});
   }
