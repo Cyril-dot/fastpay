@@ -1,4 +1,5 @@
 'use client';
+import {mtnLogo,telecelLogo,airteltigoLogo} from './logos';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useState} from 'react';
@@ -37,12 +38,13 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const bottom=bottomHrefs.map(h=>links.find(([href])=>href===h)).filter(Boolean) as [string,string][];
  const rest=links.filter(([href])=>!bottomHrefs.includes(href));
  const signoutHref=admin?'/admin/login':'/login';
+ const signOut=()=>{sessionStorage.removeItem('fp_admin_token');localStorage.removeItem('ip_merchant');};
  return(<div className="shell">
   <aside className="side"><div className="sideTop"><Logo/></div>
    {admin&&<div className="badge">ADMIN CONSOLE</div>}
    <nav>{links.map(([href,label])=>(
     <Link key={href} href={href} className={isActive(href)?'sideOn':''}>{label}</Link>))}</nav>
-   <Link href={signoutHref} className="signout">Sign out</Link>
+   <Link href={signoutHref} className="signout" onClick={signOut}>Sign out</Link>
   </aside>
 
   <header className="mobileTop">
@@ -77,7 +79,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
     {rest.map(([href,label])=>(
      <Link key={href} href={href} className={isActive(href)?'moreOn':''}
       onClick={()=>setMoreOpen(false)}>{label}</Link>))}
-    <Link href={signoutHref} className="moreSignout">Sign out</Link>
+    <Link href={signoutHref} className="moreSignout" onClick={signOut}>Sign out</Link>
    </div></div>}
   <nav className="bottomNav" aria-label="Primary">
    {bottom.map(([href,label])=>(
@@ -100,8 +102,8 @@ export const adminLinks:[string,string][]=[['/admin','Overview'],
  ['/admin/settings','Settings'],['/admin/merchants','Merchants'],['/admin/payouts','Payouts']];
 
 export const NetworkBadge=({net}:{net:string})=>{
- const map:Record<string,[string,string]>={MTN:['mtn','MTN'],Telecel:['telecel','telecel'],
-  AirtelTigo:['airteltigo','AirtelTigo']};
- const [cls,label]=map[net]||['mtn',net];
- return <span className={`badgeNet ${cls}`}>{label}</span>;
+ const map:Record<string,[string,string]>={MTN:[mtnLogo,'MTN MoMo'],Telecel:[telecelLogo,'Telecel Cash'],
+  AirtelTigo:[airteltigoLogo,'AirtelTigo Money']};
+ const [src,label]=map[net]||[mtnLogo,net];
+ return <span className="badgeNetLogo"><img src={src} alt={label}/></span>;
 };

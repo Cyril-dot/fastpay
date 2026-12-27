@@ -602,3 +602,11 @@ h1,h2,h3,.brand,.v,.stat .v{font-family:var(--font);letter-spacing:-.02em}
 .momoCell{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .admTable td.cellMain small{display:block;margin-top:2px}
 .topTools .modeAdmin{background:#101828;color:#fff}
+.badgeNetLogo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #eaecf0;border-radius:10px;padding:6px 10px;height:44px;min-width:76px;overflow:hidden}
+.badgeNetLogo img{height:32px;width:auto;max-width:96px;object-fit:contain;display:block}
+.network .badgeNetLogo{border:0;padding:0;height:40px}
+.payNet .badgeNetLogo,.networkCard .badgeNetLogo{height:48px}
+@media(max-width:760px){.badgeNetLogo{height:40px;min-width:64px;padding:5px 8px}.badgeNetLogo img{height:28px;max-width:80px}}
+.badgeNetLogo{min-width:0;max-width:100%}
+.badgeNetLogo img{max-width:72px}
+@media(max-width:760px){.badgeNetLogo img{max-width:62px}}
