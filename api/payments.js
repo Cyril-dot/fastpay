@@ -1,15 +1,37 @@
-// Create a MoMo collection (direct push). Provider call goes here when keys are set.
+// Deposit: One Wallet direct MoMo push. Commission deducted immediately
+// on credit (webhook/poll succeeded -> ledger net-only).
 const {payinFee}=require('../lib/store');
-const secrets=require('../lib/secrets');
+const ow=require('../lib/onewallet');
+const ledger=require('../lib/ledger');
 module.exports=async(req,res)=>{
+  const {amount,phone,network,reference,otp,intentId}=req.body||{};
+  if(req.method==='POST'&&otp&&intentId){ // OTP step
+    const r=await ow.authorizeOtp(intentId,otp);
+    return res.status(r.status).json(r.data);
+  }
+  if(req.method==='GET'&&intentId){ // confirm by re-query
+    const r=await ow.getPayment(intentId);
+    if(r.ok&&r.data.status==='succeeded')
+      ledger.creditDeposit({reference:r.data.reference,
+        amount:r.data.merchant_amount/100,phone,network});
+    return res.status(r.status).json(r.data);
+  }
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-  const {amount,phone,network,reference}=req.body||{};
   if(!amount||!phone)return res.status(400).json({error:'amount and phone required'});
   const fee=payinFee(amount);
-  if(!secrets.get('providerApiKey')||!secrets.get('providerSecret'))
+  if(!ow.configured())
     return res.status(503).json({status:'provider_not_configured',
-      error:'MoMo provider not configured yet — no prompt sent',amount,fee,net:amount-fee,commissionDeducted:'immediately on credit'});
-  // TODO provider: POST prompt to {network} MoMo using PROVIDER_API_KEY / PROVIDER_SECRET
-  res.json({status:'prompt_sent',reference:reference||('FP-'+Date.now()),
-    amount,fee,net:amount-fee,network:network||'MTN',phone});
+      error:'One Wallet key not set in Admin Settings yet — no prompt sent',
+      amount,fee,net:amount-fee,commissionDeducted:'immediately on credit'});
+  const ref=reference||('IP-'+Date.now());
+  const r=await ow.createPayment({amountMinor:Math.round(amount*100),
+    network,phone,reference:ref,description:'InstantPay deposit '+ref});
+  if(!r.ok)return res.status(r.status).json(r.data);
+  const d=r.data;
+  res.json({status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',
+    intentId:d.id,reference:d.reference,nextAction:d.next_action,
+    amount,fee,net:amount-fee,
+    customerPays:d.amount/100,merchantAmount:d.merchant_amount/100,
+    feeChargedToCustomer:d.fee_charged_to_customer/100,
+    commissionDeducted:'immediately on credit'});
 };

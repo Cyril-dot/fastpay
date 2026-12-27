@@ -13,7 +13,10 @@ module.exports=async(req,res)=>{
   }
   const event=req.body||{};
   let credit=null;
-  if(event.status==='successful'&&event.amount&&event.reference)
+  if(event.type==='payment_intent.succeeded'&&event.data)
+    credit=ledger.creditDeposit({reference:event.data.reference,
+      amount:event.data.amount/100});
+  else if(event.status==='successful'&&event.amount&&event.reference)
     credit=ledger.creditDeposit({reference:event.reference,amount:+event.amount,
       phone:event.phone,network:event.network});
   console.log(JSON.stringify({webhook:event.type||'payment',reference:event.reference,status:event.status}));
