@@ -13,7 +13,7 @@ export default function AdminSettings(){
   providerBaseUrl:'',webhookSecret:'',merchantWebhookUrl:''});
  const [secretStatus,setSecretStatus]=useState<any>(null);
  const [keys,setKeys]=useState<any[]>([]);const [newKey,setNewKey]=useState('');
- const [copied,setCopied]=useState(false);
+ const [copied,setCopied]=useState(false);const [gwPct,setGwPct]=useState('');
  const loadKeys=()=>api('/api/keys').then(r=>r.ok&&setKeys(r.data.keys||[]));
  useEffect(()=>{
   api('/api/settings').then(r=>r.ok?setS(r.data)
@@ -89,6 +89,24 @@ export default function AdminSettings(){
   setBusy('');
   if(r.ok){loadKeys();setMsg({ok:true,text:'Key revoked.'});}
   else fail('Revoke');
+ }
+ const gw=s.gateways?.onewallet||{enabled:true,commissionPct:null};
+ async function saveGateway(patch:any){
+  const next={...gw,...patch};setBusy('gateway');setMsg(null);
+  const r=await api('/api/settings',{method:'PUT',body:JSON.stringify({
+   selectedGateway:'onewallet',gateways:{onewallet:next}})});
+  setBusy('');
+  if(r.ok){setS(r.data);setMsg({ok:true,text:next.enabled
+   ?'One Wallet ON — selected gateway, payments route here.'
+   :'One Wallet OFF — payments return provider disabled, nothing substituted.'});}
+  else fail('Gateway save');
+ }
+ async function testGateway(){
+  setBusy('gwtest');setMsg(null);
+  const r=await api('/api/gateways/test',{method:'POST',
+   body:JSON.stringify({gateway:'onewallet'})});
+  setBusy('');
+  setMsg({ok:!!r.data.ok,text:r.data.message||'Test failed — sign in as admin again.'});
  }
  const sec=(k:keyof typeof secrets,label:string,type='password',ph='')=>(
   <label key={k}>{label}
@@ -186,6 +204,34 @@ export default function AdminSettings(){
       </tr>))}
     </tbody></table>)
    :<Empty text="No merchant overrides yet — everyone is on platform default"/>}
+  </Card>
+
+  <Card title="Gateways">
+   <p className="secDesc">Each gateway has its own toggle, keys and test.
+    The selected gateway is the active route — never substituted.
+    Customers never see the gateway name.</p>
+   <div className="toggleRow">
+    <div><b>One Wallet</b>
+     <small>{gw.enabled?'ON — selected, payments route here. Direct MoMo push, MTN / Telecel / AirtelTigo.'
+      :'OFF — payments honestly return provider disabled.'}
+      {secretStatus?.providerApiKey==='set'?' Key set.':' No key set yet.'}</small></div>
+    <label className="switch" aria-label="One Wallet enabled">
+     <input type="checkbox" checked={gw.enabled} disabled={busy==='gateway'}
+      onChange={e=>saveGateway({enabled:e.target.checked})}/><i/></label>
+   </div>
+   <div className="setgrid" style={{marginTop:14}}>
+    <label>Gateway commission override (%)<input className="inp" type="number" step="0.1" min="0"
+     value={gwPct} placeholder={gw.commissionPct===null||gw.commissionPct===undefined
+      ?'Platform default':String(gw.commissionPct)}
+     onChange={e=>setGwPct(e.target.value)}/></label>
+   </div>
+   <div className="saveBar">
+    <button className="btn ghost" disabled={busy==='gateway'}
+     onClick={()=>saveGateway({commissionPct:gwPct===''?null:parseFloat(gwPct)})}>
+     Save gateway commission</button>
+    <button className="btn" disabled={busy==='gwtest'} onClick={testGateway}>
+     {busy==='gwtest'?'Testing…':'Test connection'}</button>
+   </div>
   </Card>
 
   <Card title="Provider keys & webhook">

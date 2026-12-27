@@ -10,6 +10,13 @@ module.exports=(req,res)=>{
     if(['manual','scheduled','instant'].includes(b.payoutMode))patch.payoutMode=b.payoutMode;
     if(['Same day','T+1','T+2','Weekly'].includes(b.settlement))patch.settlement=b.settlement;
     if(typeof b.instantEnabled==='boolean')patch.instantEnabled=b.instantEnabled;
+    if(b.selectedGateway==='onewallet')patch.selectedGateway='onewallet';
+    if(b.gateways&&typeof b.gateways==='object'){patch.gateways={};
+      for(const [id,g] of Object.entries(b.gateways).slice(0,20)){
+        if(!/^[a-z0-9_-]{1,32}$/.test(id)||!g||typeof g!=='object')continue;
+        patch.gateways[id]={enabled:g.enabled===true,
+          commissionPct:Number.isFinite(+g.commissionPct)&&g.commissionPct!==null&&g.commissionPct!==''
+            ?Math.min(100,Math.max(0,+g.commissionPct)):null};}}
     for(const k of ['instantFeePct','payinCommissionPct','payoutCommissionPct'])
       if(Number.isFinite(+b[k]))patch[k]=Math.min(100,Math.max(0,+b[k]));
     for(const k of ['payoutFlatFee','minPayout','autoApproveLimit'])

@@ -61,7 +61,7 @@ export default function Developers(){
 });
 const payment = await res.json();
 // status: "prompt_sent" — customer approves on their phone
-// status: "otp_required" — collect the code, then submit it (below)`;
+// customer approves the prompt on their phone`;
 
  return(<>
   {msg&&<div className="toast">{msg}</div>}
@@ -143,19 +143,12 @@ const payment = await res.json();
    <pre>{js}</pre>
    <button className="btn ghost btnSm" onClick={()=>copy(js,'js')}>
     {copied==='js'?'Copied':'Copy JavaScript'}</button>
-   <h4 style={{margin:'22px 0 8px'}}>3. If an OTP is asked for</h4>
-   <pre>{`curl -X POST ${base}/api/payments \\
-  -H "Authorization: Bearer ip_live_..." \\
-  -H "Content-Type: application/json" \\
-  -d '{"intentId":"pi_...","otp":"1234"}'`}</pre>
-   <p className="muted">Only when the create response says <code>otp_required</code>.
-    The customer reads the code from their phone; never ask for their MoMo PIN.</p>
-   <h4 style={{margin:'22px 0 8px'}}>4. Confirm before fulfilling</h4>
+   <h4 style={{margin:'22px 0 8px'}}>3. Confirm before fulfilling</h4>
    <p className="muted">Wait for the signed webhook, or re-query the payment.
     Fulfil only on confirmed success, exactly once per reference. Deposit
     commission is deducted immediately when money enters — you are credited
     the net amount.</p>
-   <h4 style={{margin:'22px 0 8px'}}>5. Payout to MoMo</h4>
+   <h4 style={{margin:'22px 0 8px'}}>4. Payout to MoMo</h4>
    <pre>{`curl -X POST ${base}/api/payouts \\
   -H "Authorization: Bearer ip_live_..." \\
   -H "Content-Type: application/json" \\
@@ -172,7 +165,7 @@ const payment = await res.json();
   <Card title="Go-live checklist">
    <ul className="checkList">
     <li>Create a test key and complete a payment end to end</li>
-    <li>Handle the OTP step and the prompt waiting state</li>
+    <li>Handle the prompt waiting state</li>
     <li>Verify webhook signatures and dedupe on reference</li>
     <li>Fulfil only on confirmed success, once</li>
     <li>Keep the live key in your server environment only</li>

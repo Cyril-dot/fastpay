@@ -11,6 +11,7 @@ const routes={
   '/api/secrets':require('./api/secrets'),
   '/api/admin/login':require('./api/admin-login'),
   '/api/keys':require('./api/keys'),
+  '/api/gateways/test':require('./api/gateways'),
 };
 const server=http.createServer((req,res)=>{
   res.json=o=>{if(!res.headersSent)res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};

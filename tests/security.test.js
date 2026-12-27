@@ -130,3 +130,24 @@ test('AUTH MATRIX: every protected route unauthenticated = 401',async()=>{
   assert.equal((await call('/nope')).status,404);
   assert.equal((await call('/api/keys',{method:'PATCH',headers:{'x-admin-token':token}})).status,405);
 });
+
+test('per-gateway toggle: disabled=503 provider_disabled, no key=503, test endpoint admin-only',async()=>{
+  assert.equal((await call('/api/gateways/test',{method:'POST',body:{gateway:'onewallet'}})).status,401);
+  let r=await call('/api/settings',{method:'PUT',headers:{'x-admin-token':token},
+    body:{selectedGateway:'onewallet',gateways:{onewallet:{enabled:false,commissionPct:null}}}});
+  assert.equal(r.data.gateways.onewallet.enabled,false);
+  r=await call('/api/payments',{method:'POST',body:{amount:10,phone:'0241234567',network:'MTN',reference:'GW-OFF-1'}});
+  assert.equal(r.status,503);assert.equal(r.data.status,'provider_disabled');
+  r=await call('/api/gateways/test',{method:'POST',headers:{'x-admin-token':token},body:{gateway:'onewallet'}});
+  assert.equal(r.data.ok,false);assert.equal(r.data.status,'not_configured');
+  // toggle back ON, still no key -> honest provider_not_configured, never substituted
+  await call('/api/settings',{method:'PUT',headers:{'x-admin-token':token},
+    body:{selectedGateway:'onewallet',gateways:{onewallet:{enabled:true,commissionPct:2}}}});
+  r=await call('/api/payments',{method:'POST',body:{amount:100,phone:'0241234567',network:'MTN',reference:'GW-ON-1'}});
+  assert.equal(r.status,503);assert.equal(r.data.status,'provider_not_configured');
+  assert.equal(r.data.fee,2); // per-gateway commission override 2%
+  // fake key format -> test connection honest invalid format (no real call)
+  secrets.set({providerApiKey:'not-a-key'});
+  r=await call('/api/gateways/test',{method:'POST',headers:{'x-admin-token':token},body:{gateway:'onewallet'}});
+  assert.equal(r.data.status,'invalid_key_format');
+});

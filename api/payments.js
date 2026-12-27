@@ -1,5 +1,5 @@
 // Deposit: One Wallet direct MoMo push. Server-side fee only; credit net once.
-const {payinFee}=require('../lib/store');
+const {payinFee,gateway}=require('../lib/store');
 const ow=require('../lib/onewallet');
 const ledger=require('../lib/ledger');
 const apikeys=require('../lib/apikeys');
@@ -54,15 +54,19 @@ module.exports=async(req,res)=>{
   if(ph.length>=5)return res.status(429).json({error:'too many prompts to this number — wait a minute'});
   ph.push(now);phoneHits.set(phone,ph);
   const fee=payinFee(amount); // server-side only, client fee/net ignored
+  if(!gateway().enabled)
+    return res.status(503).json({status:'provider_disabled',
+      error:'Payments are temporarily unavailable — no prompt sent',amount,fee,
+      net:Math.round((amount-fee)*100)/100});
   if(!ow.configured())
     return res.status(503).json({status:'provider_not_configured',
-      error:'One Wallet key not set in Admin Settings yet — no prompt sent',
+      error:'Payments are not live yet — no prompt sent',
       amount,fee,net:Math.round((amount-fee)*100)/100,commissionDeducted:'immediately on credit'});
   const r=await ow.createPayment({amountMinor:Math.round(amount*100),
     network,phone,reference:ref,description:'InstantPay deposit '+ref});
   if(!r.ok)return res.status(r.status).json(r.data);
   const d=r.data;
-  const out={status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',
+  const out={status:d.next_action?.type==='submit_otp'?'otp_required':'prompt_sent',message:d.next_action?.type==='submit_otp'?'Enter the code sent to your phone.':'Approve the prompt on your phone.',
     intentId:d.id,intentToken:intentToken(d.id),reference:d.reference,nextAction:d.next_action,
     amount,fee,net:Math.round((amount-fee)*100)/100,
     customerPays:d.amount/100,merchantAmount:d.merchant_amount/100,

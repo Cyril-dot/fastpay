@@ -6,7 +6,7 @@ import {api,Settings} from '@/lib/api';
 const PRODUCTS=[
  ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71','Payment Links','Share a link, get paid by MoMo. No website needed.'],
  ['M12 19V5 M5 12l7-7 7 7','Payouts','Send money to any MoMo wallet, admin-controlled schedule.'],
- ['M16 18l6-6-6-6 M8 6l-6 6 6 6','Developer API','ip_live_ keys, direct MoMo push, OTP handled.'],
+ ['M16 18l6-6-6-6 M8 6l-6 6 6 6','Developer API','ip_live_ keys, direct MoMo push.'],
  ['M13 2L3 14h7l-1 8 10-12h-7l1-8z','Webhooks','Signed events the second money lands. Credit once.'],
  ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z','Security','Keys server-side, verified callbacks, honest statuses.'],
  ['M3 3v18h18 M7 14l4-4 3 3 5-6','Dashboard','Balances, transactions and settlements in one place.'],
@@ -54,7 +54,7 @@ export default function Home(){
   <section className="block wrap" style={{paddingTop:0}}><h2>How it works</h2>
    <div className="grid">
     <Card title="1. Create a payment"><p className="muted">API or payment link. Customer gets a direct MoMo prompt — no redirect, no checkout page.</p></Card>
-    <Card title="2. Customer approves"><p className="muted">They approve on their phone. The OTP step is handled when the network asks for a code.</p></Card>
+    <Card title="2. Customer approves"><p className="muted">They approve the prompt on their phone with their MoMo PIN.</p></Card>
     <Card title="3. You get credited"><p className="muted">Commission deducted immediately the money enters. You receive the net amount, confirmed by webhook.</p></Card>
    </div></section>
   <section className="wrap"><div className="dark">
@@ -83,7 +83,7 @@ export default function Home(){
    <div className="grid">
     <Card title="Which networks?"><p className="muted">MTN MoMo, Telecel Cash and AirtelTigo Money — Mobile Money only, done properly.</p></Card>
     <Card title="When do I get my money?"><p className="muted">Credited net the moment payment confirms. Payout schedule is set by admin — same day, T+1, T+2 or weekly.</p></Card>
-    <Card title="How do I integrate?"><p className="muted">Create an account, copy your ip_live_ key, one API call. Full docs with OTP and webhook flow included.</p></Card>
+    <Card title="How do I integrate?"><p className="muted">Create an account, copy your ip_live_ key, one API call. Full docs with prompt and webhook flow included.</p></Card>
    </div></section>
   <section className="wrap" style={{paddingBottom:72}}><div className="cta">
    <h2 style={{fontSize:'2.2rem',letterSpacing:'-.03em',marginTop:0}}>Start accepting MoMo today</h2>

@@ -8,4 +8,5 @@ export async function api(path:string,opts:RequestInit={}){
 export type Settings={payoutMode:string;settlement:string;instantEnabled:boolean;
  instantFeePct:number;payinCommissionPct:number;payoutCommissionPct:number;
  payoutFlatFee:number;minPayout:number;autoApproveLimit:number;
- merchantCommissions?:Record<string,{depositPct?:number;withdrawalPct?:number;withdrawalFlatFee?:number}>};
+ merchantCommissions?:Record<string,{depositPct?:number;withdrawalPct?:number;withdrawalFlatFee?:number}>;
+ selectedGateway?:string;gateways?:Record<string,{enabled:boolean;commissionPct:number|null}>};
