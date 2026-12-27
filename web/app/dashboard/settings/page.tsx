@@ -7,12 +7,17 @@ export default function Settings(){
  const [f,setF]=useState({businessName:'',email:'',phone:'',network:'MTN',payoutPhone:'',
   payoutName:'',notifyEmail:true,notifySms:false,notifyPayout:true});
  const [pw,setPw]=useState({currentPassword:'',newPassword:''});
- const [closePw,setClosePw]=useState('');
- useEffect(()=>{api('/api/auth/me').then(r=>{if(r.ok){const m=r.data.merchant;
-  setF({businessName:m.businessName,email:m.email,phone:m.phone,network:m.network,
-   payoutPhone:m.payoutPhone,payoutName:m.payoutName,notifyEmail:m.notifications.email,
-   notifySms:m.notifications.sms,notifyPayout:m.notifications.payout});}
-  else{setErr(true);setMsg('Could not load your account.');}});},[]);
+ const [closePw,setClosePw]=useState('');const [loading,setLoading]=useState(true);
+ async function load(){setLoading(true);
+  const r=await api('/api/auth/me');setLoading(false);
+  if(r.ok&&r.data.merchant){const m=r.data.merchant;const n=m.notifications||{};
+   setF({businessName:m.businessName||'',email:m.email||'',phone:m.phone||'',
+    network:m.network||'MTN',payoutPhone:m.payoutPhone||m.phone||'',
+    payoutName:m.payoutName||m.businessName||'',
+    notifyEmail:n.email!==false,notifySms:!!n.sms,notifyPayout:n.payout!==false});
+   setErr(false);setMsg('');}
+  else{setErr(true);setMsg('Could not load your account — check connection and retry.');}}
+ useEffect(()=>{load();},[]);
  const set=(k:string)=>(e:any)=>setF({...f,[k]:e.target.type==='checkbox'?e.target.checked:e.target.value});
  async function save(){const r=await api('/api/auth/profile',{method:'PUT',body:JSON.stringify({
    businessName:f.businessName,phone:f.phone,network:f.network,payoutPhone:f.payoutPhone,
@@ -26,7 +31,8 @@ export default function Settings(){
   setErr(!r.ok);setMsg(r.ok?'Closure requested — admin will settle money in flight first.'
    :(r.data.error||'Could not request closure'));}
  return(<>
-  {msg&&<div className={err?'toast err':'toast'}>{msg}</div>}
+  {loading&&<div className="toast">Loading your account…</div>}
+  {msg&&<div className={err?'toast err':'toast'}>{msg} {err&&<button className="btn ghost btnSm" onClick={load}>Retry</button>}</div>}
   <Card title="Business profile">
    <div className="setgrid">
     <label>Business name<input className="inp" value={f.businessName} onChange={set('businessName')}/></label>

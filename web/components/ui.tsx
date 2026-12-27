@@ -44,14 +44,19 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
   if(!notesOpen){await api('/api/notifications',{method:'POST',body:'{}'});
    setUnread(0);setNotes(ns=>ns.map(n=>({...n,read:true})));}}
  const searchBox=(cls:string)=>(<div className="searchWrap">
-   <input className={'inp '+cls} placeholder="Search payments, customers, references"
+   <span className="searchIcon"><Icon d={SEARCH} size={17}/></span>
+   <input className={'inp searchField '+cls} placeholder="Search payments, customers, references"
     aria-label="Search" value={query} onChange={e=>setQuery(e.target.value)}/>
-   {results.length>0&&<div className="searchResults">
-    {results.map((r,i)=>(<Link key={i} href={r.href} onClick={()=>{setQuery('');setResults([]);}}>
-     <span className="muted">{r.type}</span> {r.label}</Link>))}
+   {query.trim().length>=2&&<div className="searchResults" role="listbox">
+    {results.length?results.map((r,i)=>(<Link key={i} href={r.href}
+      onClick={()=>{setQuery('');setResults([]);setSearchOpen(false);}}>
+     <span className="searchType">{r.type}</span><span>{r.label}</span></Link>))
+     :<div className="searchEmpty">No matches for “{query.trim()}”</div>}
    </div>}</div>);
- const notesPanel=notesOpen&&(<div className="notesPanel">
-   <h4>Notifications</h4>
+ const notesPanel=notesOpen&&(<div className="notesPanel" role="dialog" aria-label="Notifications">
+   <div className="notesHead"><h4>Notifications</h4>
+   <button type="button" className="iconBtn" aria-label="Close notifications"
+    onClick={()=>setNotesOpen(false)}>✕</button></div>
    {notes.length?notes.slice(0,12).map(n=>(<div key={n.id} className="noteRow">
      <b>{n.title}</b><p className="muted">{n.body}</p>
      <small className="muted">{new Date(n.at).toLocaleString()}</small></div>))
@@ -81,7 +86,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
     <button type="button" className="iconBtn" aria-label="Search"
      onClick={()=>setSearchOpen(v=>!v)}><Icon d={SEARCH} size={20}/></button>
     <button type="button" className="iconBtn" aria-label="Notifications" onClick={openNotes}>
-     <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread}</span>}</button>
+     <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar"
      aria-label="Profile">IP</Link>
    </div>
@@ -93,8 +98,8 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
    <div className="topTools">
     {searchBox('searchInp')}
     <span className={admin?'modePill modeAdmin':'modePill'}>{admin?'Admin console':'Test mode'}</span>
-    <button type="button" className="toolBtn" aria-label="Notifications" onClick={openNotes}>
-     Notifications{unread>0?' ('+unread+')':''}</button>
+    <button type="button" className="iconBtn bellBtn" aria-label="Notifications" onClick={openNotes}>
+     <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>
    </div>
    <header className="mainhead"><div><h1>{title}</h1>

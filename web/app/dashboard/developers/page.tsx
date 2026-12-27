@@ -51,7 +51,7 @@ export default function Developers(){
   setMsg(r.ok?'Test event sent — your endpoint returned '+r.data.status+'.'
    :(r.data.error||'Test event failed'));}
 
- const base='https://fastpay-flame-sigma.vercel.app';
+ const base=typeof window!=='undefined'?window.location.origin:'https://fastpay-pi.vercel.app';
  const curl=`curl -X POST ${base}/api/payments \\
   -H "Authorization: Bearer ip_live_..." \\
   -H "Content-Type: application/json" \\
