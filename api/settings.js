@@ -12,6 +12,8 @@ module.exports=(req,res)=>{
       if(Number.isFinite(+b[k]))patch[k]=Math.min(100,Math.max(0,+b[k]));
     for(const k of ['payoutFlatFee','minPayout','autoApproveLimit'])
       if(Number.isFinite(+b[k]))patch[k]=Math.max(0,+b[k]);
+    if(b.merchantCommissions&&typeof b.merchantCommissions==='object')
+      patch.merchantCommissions=b.merchantCommissions;
     return res.json(setSettings(patch));
   }
   res.status(405).json({error:'method not allowed'});
