@@ -8,7 +8,7 @@ export default function Overview(){
  return(<>
   <p><Link className="btn" href="/dashboard/payment-links">Create payment link</Link></p>
   <div className="grid">{stats.map(([k,v,s])=>(
-   <div className="card stat" key={k}><div className="k">{k}</div>
+   <div className="card stat statCard" key={k}><div className="k">{k}</div>
    <div className="v">{v}</div><div className="s">{s}</div></div>))}</div>
   <Card title="Recent transactions"><Empty text="No transactions yet"/></Card>
  </>);

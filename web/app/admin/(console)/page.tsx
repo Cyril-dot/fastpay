@@ -9,6 +9,6 @@ export default function AdminHome(){
   ['Withdrawal commission',s?s.payoutCommissionPct+'% + GH₵'+s.payoutFlatFee:'—'],
   ['Payout mode',s?s.payoutMode:'—'],['Settlement',s?s.settlement:'—']];
  return(<div className="grid">{stats.map(([k,v])=>(
-  <div className="card stat" key={k}><div className="k">{k}</div>
+  <div className="card stat statCard" key={k}><div className="k">{k}</div>
   <div className="v" style={{fontSize:'1.4rem'}}>{v}</div></div>))}</div>);
 }

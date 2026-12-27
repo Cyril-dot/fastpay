@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {Logo,Card} from '@/components/ui';
+import {Logo,Card,NetworkBadge} from '@/components/ui';
 import {api} from '@/lib/api';
 const NETS=[['MTN','mtn','MTN MoMo'],['Telecel','telecel','Telecel Cash'],['AirtelTigo','airteltigo','AirtelTigo']];
 export default function Pay(){
@@ -32,7 +32,7 @@ export default function Pay(){
     value={amount} onChange={e=>setAmount(e.target.value)} placeholder="250"/></label>
    <div className="netpick">{NETS.map(([n,f,label])=>(
     <button key={n} className={network===n?'on':''} onClick={()=>setNetwork(n)}>
-     <img src={`/payment/${f}.png`} alt=""/>{label}</button>))}</div>
+     <NetworkBadge net={n}/><div style={{height:8}}/>{label}</button>))}</div>
    <label>MoMo number<input className="inp" value={phone}
     onChange={e=>setPhone(e.target.value)} placeholder="0244123456"/></label>
    {!intentId

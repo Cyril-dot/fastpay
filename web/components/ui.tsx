@@ -21,3 +21,12 @@ export const dashLinks:[string,string][]=[['/dashboard','Overview'],
  ['/dashboard/settings','Settings']];
 export const adminLinks:[string,string][]=[['/admin','Overview'],
  ['/admin/settings','Settings'],['/admin/merchants','Merchants'],['/admin/payouts','Payouts']];
+
+export const NetworkBadge=({net}:{net:string})=>{
+ const map:Record<string,[string,string]>={MTN:['mtn','MTN'],Telecel:['telecel','telecel'],
+  AirtelTigo:['airteltigo','AirtelTigo']};
+ const [cls,label]=map[net]||['mtn',net];
+ return <span className={`badgeNet ${cls}`}>{label}</span>;
+};
+export const Icon=({d}:{d:string})=>(<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>);

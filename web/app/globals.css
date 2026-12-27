@@ -1,12 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:#101828;background:#f9fafb}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101828;background:#f9fafb}
 a{color:inherit;text-decoration:none}em{font-style:normal;color:#7c3aed}
 .brand{display:flex;align-items:center;gap:9px;font-weight:900;font-size:1.25rem;letter-spacing:-.02em;white-space:nowrap}
 .brand img{width:30px;height:30px}
 .btn{display:inline-block;background:#5b21b6;color:#fff;border:0;border-radius:10px;
- padding:12px 20px;font:700 .95rem Inter;cursor:pointer}
+ padding:12px 20px;font:700 .95rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif;cursor:pointer}
 .btn.ghost{background:#fff;color:#101828;border:1px solid #d0d5dd}
-.inp{width:100%;padding:12px 14px;border:1px solid #d0d5dd;border-radius:10px;font:500 1rem Inter;background:#fff}
+.inp{width:100%;padding:12px 14px;border:1px solid #d0d5dd;border-radius:10px;font:500 1rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif;background:#fff}
 label{display:block;font-weight:600;font-size:.9rem;margin-bottom:14px}
 label .inp{margin-top:6px}
 .card{background:#fff;border:1px solid #eaecf0;border-radius:16px;padding:24px;margin-bottom:18px;
@@ -47,7 +47,7 @@ pre{background:#0b1220;color:#e0e7ff;border-radius:12px;padding:18px;overflow:au
 .payhero{background:linear-gradient(135deg,#5b21b6,#1d4ed8);color:#fff;border-radius:20px;padding:30px;margin-bottom:18px}
 .payhero .amt{font-size:2.6rem;font-weight:900;letter-spacing:-.03em}
 .netpick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
-.netpick button{background:#fff;border:2px solid #eaecf0;border-radius:14px;padding:14px 8px;cursor:pointer;font:700 .85rem Inter}
+.netpick button{background:#fff;border:2px solid #eaecf0;border-radius:14px;padding:14px 8px;cursor:pointer;font:700 .85rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif}
 .netpick button.on{border-color:#5b21b6;background:#f4f3ff}
 .netpick img{height:28px;max-width:80px;object-fit:contain;display:block;margin:0 auto 8px}
 .toast{background:#101828;color:#fff;border-radius:10px;padding:13px 16px;margin-bottom:16px;font-weight:600}
@@ -66,3 +66,51 @@ footer{border-top:1px solid #eaecf0;padding:36px 0;color:#667085;background:#fff
 
 img{max-width:100%}
 .network img{width:auto}
+
+/* Impress pass — gateway grade */
+.hero{position:relative;overflow:hidden;padding:84px 0 72px;
+ background:radial-gradient(720px 420px at 85% -10%,rgba(37,99,235,.28),transparent 60%),
+ radial-gradient(640px 420px at 8% 0%,rgba(124,58,237,.30),transparent 60%),
+ linear-gradient(180deg,#f4f3ff,#fff)}
+.heroGrid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+.hero h1{font-size:clamp(2.6rem,6vw,4.4rem)}
+.grad{background:linear-gradient(92deg,#5b21b6,#2563eb);-webkit-background-clip:text;
+ background-clip:text;color:transparent}
+.mock{background:#fff;border:1px solid #eaecf0;border-radius:22px;padding:22px;
+ box-shadow:0 32px 64px -24px rgba(76,29,149,.35)}
+.mockRow{display:flex;justify-content:space-between;align-items:center;padding:13px 0;
+ border-bottom:1px solid #f2f4f7;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:#12b76a;display:inline-block;margin-right:8px}
+.phone{width:min(280px,100%);margin:18px auto 0;background:#101828;border-radius:34px;padding:14px;
+ box-shadow:0 32px 64px -24px rgba(16,24,40,.5)}
+.phoneIn{background:#fff;border-radius:24px;padding:20px;text-align:center}
+.badgeNet{display:inline-flex;align-items:center;justify-content:center;font-weight:900;
+ border-radius:10px;padding:9px 12px;font-size:.9rem;letter-spacing:-.01em}
+.badgeNet.mtn{background:#ffcc00;color:#101828}
+.badgeNet.telecel{background:#e4002b;color:#fff}
+.badgeNet.airteltigo{background:#003da5;color:#fff}
+.prod{transition:transform .18s,box-shadow .18s}
+.prod:hover{transform:translateY(-4px);box-shadow:0 24px 40px -20px rgba(76,29,149,.35)}
+.prod .icon{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+ background:linear-gradient(135deg,#ede9fe,#dbeafe);color:#5b21b6;margin-bottom:14px}
+.dark{background:linear-gradient(160deg,#0b1220,#1e1b4b);color:#fff;border-radius:26px;padding:44px}
+.dark .muted{color:#c7d2fe}.dark pre{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.cta{background:linear-gradient(120deg,#5b21b6,#1d4ed8);color:#fff;border-radius:26px;
+ padding:52px 36px;text-align:center}
+.cta .btn{background:#fff;color:#5b21b6}
+.statCard{position:relative;overflow:hidden}
+.statCard:before{content:"";position:absolute;inset:0 0 auto;height:4px;
+ background:linear-gradient(90deg,#5b21b6,#2563eb)}
+.side{background:linear-gradient(180deg,#fff,#faf9ff)}
+.side nav a{border-radius:11px}
+.empty{padding:44px 24px;background:linear-gradient(180deg,#faf9ff,#fff)}
+.payhero{background:radial-gradient(420px 220px at 90% -20%,rgba(255,255,255,.35),transparent 60%),
+ linear-gradient(135deg,#5b21b6,#1d4ed8);box-shadow:0 28px 48px -20px rgba(76,29,149,.55)}
+.netpick button{transition:all .15s}.netpick button.on{transform:translateY(-2px);
+ box-shadow:0 14px 24px -14px rgba(91,33,182,.5)}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px;margin-top:26px}
+footer a{display:block;padding:5px 0}
+@media(max-width:860px){.heroGrid{grid-template-columns:1fr}.dark{padding:28px 20px}}
+.netpick button{min-width:0;overflow:hidden}
+.badgeNet{max-width:100%;white-space:nowrap}
+@media(max-width:380px){.netpick{gap:8px}.badgeNet{font-size:.78rem;padding:8px 6px}}
