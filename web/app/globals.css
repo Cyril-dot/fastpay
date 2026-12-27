@@ -253,3 +253,44 @@ tr:last-child td{border-bottom:0}
  .auth .card{padding:26px 22px}
 }
 @media(max-width:380px){.main{padding:22px 14px 36px}.card{padding:20px}}
+
+/* Card UI v12 — clean gateway grade (Stripe/Paystack) */
+.card,.mock,.network,.empty{
+ background:#fff;border:1px solid #eaecf0;border-radius:14px;
+ box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.card{padding:24px}
+.card h3{font-size:1rem;font-weight:700;margin:0 0 10px}
+.statCard{position:static;overflow:visible}
+.statCard:before{content:none;display:none}
+.stat .k{font-size:.72rem;font-weight:600;letter-spacing:.07em;color:#667085}
+.stat .v{font-size:1.75rem;font-weight:700;letter-spacing:-.02em;margin:10px 0 4px;
+ font-variant-numeric:tabular-nums;color:#101828}
+.stat .s{color:#667085;font-size:.88rem;line-height:1.45}
+.prod{transition:border-color .15s,box-shadow .15s}
+.prod:hover{transform:none;border-color:#d0d5dd;
+ box-shadow:0 4px 12px -4px rgba(16,24,40,.10)}
+.prod .icon{width:40px;height:40px;border-radius:10px;background:#f4f3ff;
+ color:#5b21b6;margin-bottom:14px}
+.prod p{color:#475467;line-height:1.6;margin:0}
+.mock{padding:26px;box-shadow:0 8px 24px -12px rgba(16,24,40,.14)}
+.mockHead{font-size:.78rem;font-weight:600;letter-spacing:.07em;color:#667085}
+.mockBalance b{font-size:2.1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.mockRow{font-weight:500;color:#344054}
+.mockRow b{font-weight:600;font-variant-numeric:tabular-nums;color:#101828}
+.network{padding:16px;font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.empty{background:#fff;border:1px dashed #d0d5dd;box-shadow:none}
+.auth .card{padding:30px;box-shadow:0 8px 24px -12px rgba(16,24,40,.14)}
+.payhero{border-radius:16px;padding:28px;
+ background:linear-gradient(135deg,#5b21b6,#1d4ed8);
+ box-shadow:0 8px 24px -12px rgba(76,29,149,.40)}
+.payhero .amt{font-weight:700;font-variant-numeric:tabular-nums}
+.netpick button{border:1px solid #eaecf0;border-radius:12px;
+ box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.netpick button.on{border-color:#5b21b6;background:#f9f8ff;transform:none;
+ box-shadow:0 0 0 3px rgba(91,33,182,.12)}
+.dark,.cta{border-radius:18px}
+@media(max-width:760px){
+ .card{padding:20px}.mock{padding:22px}.auth .card{padding:24px 20px}
+ .stat .v{font-size:1.6rem}.payhero{padding:24px}
+}
+@media(max-width:380px){.card{padding:18px}.mock{padding:20px}}
