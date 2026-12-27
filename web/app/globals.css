@@ -1018,3 +1018,11 @@ a{color:var(--info)}
 .appMeta dt{flex:0 0 auto;margin:0}
 .appMeta dd{text-align:right;min-width:0;overflow-wrap:anywhere}
 @media(max-width:560px){.appMeta>div{gap:12px;padding:8px 0}.appMeta dt{font-size:.64rem}}
+
+/* v39 applications column-wise details */
+.appMeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px}
+.appMeta>div{display:block;padding:0;border-bottom:0;min-width:0}
+.appMeta dt{margin:0 0 3px}
+.appMeta dd{text-align:left;overflow-wrap:anywhere}
+@media(max-width:560px){.appMeta{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}}
+@media(max-width:340px){.appMeta{grid-template-columns:minmax(0,1fr)}}
