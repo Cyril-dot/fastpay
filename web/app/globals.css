@@ -1,12 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
-*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101828;background:#f9fafb}
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+*{box-sizing:border-box}body{margin:0;font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101828;background:#f9fafb}
 a{color:inherit;text-decoration:none}em{font-style:normal;color:#7c3aed}
 .brand{display:flex;align-items:center;gap:9px;font-weight:900;font-size:1.25rem;letter-spacing:-.02em;white-space:nowrap}
 .brand img{width:30px;height:30px}
 .btn{display:inline-block;background:#5b21b6;color:#fff;border:0;border-radius:10px;
- padding:12px 20px;font:700 .95rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif;cursor:pointer}
+ padding:12px 20px;font:700 .95rem 'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,sans-serif;cursor:pointer}
 .btn.ghost{background:#fff;color:#101828;border:1px solid #d0d5dd}
-.inp{width:100%;padding:12px 14px;border:1px solid #d0d5dd;border-radius:10px;font:500 1rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif;background:#fff}
+.inp{width:100%;padding:12px 14px;border:1px solid #d0d5dd;border-radius:10px;font:500 1rem 'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,sans-serif;background:#fff}
 label{display:block;font-weight:600;font-size:.9rem;margin-bottom:14px}
 label .inp{margin-top:6px}
 .card{background:#fff;border:1px solid #eaecf0;border-radius:16px;padding:24px;margin-bottom:18px;
@@ -47,7 +47,7 @@ pre{background:#0b1220;color:#e0e7ff;border-radius:12px;padding:18px;overflow:au
 .payhero{background:linear-gradient(135deg,#5b21b6,#1d4ed8);color:#fff;border-radius:20px;padding:30px;margin-bottom:18px}
 .payhero .amt{font-size:2.6rem;font-weight:900;letter-spacing:-.03em}
 .netpick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
-.netpick button{background:#fff;border:2px solid #eaecf0;border-radius:14px;padding:14px 8px;cursor:pointer;font:700 .85rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif}
+.netpick button{background:#fff;border:2px solid #eaecf0;border-radius:14px;padding:14px 8px;cursor:pointer;font:700 .85rem 'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,sans-serif}
 .netpick button.on{border-color:#5b21b6;background:#f4f3ff}
 .netpick img{height:28px;max-width:80px;object-fit:contain;display:block;margin:0 auto 8px}
 .toast{background:#101828;color:#fff;border-radius:10px;padding:13px 16px;margin-bottom:16px;font-weight:600}
@@ -298,7 +298,7 @@ tr:last-child td{border-bottom:0}
 /* Developers page v13 */
 .devRow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .seg{display:inline-flex;border:1px solid #d0d5dd;border-radius:10px;overflow:hidden}
-.seg button{border:0;background:#fff;padding:11px 22px;font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer;color:#475467}
+.seg button{border:0;background:#fff;padding:11px 22px;font:600 .95rem 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;color:#475467}
 .seg button.segOn{background:#5b21b6;color:#fff}
 .keyOnce{margin-top:16px;border:1px solid #d6bbfb;background:#f4f3ff;border-radius:12px;padding:16px}
 .keyText{word-break:break-all;font-size:.9rem;background:#fff;border:1px solid #eaecf0;border-radius:8px;padding:10px 12px;flex:1;min-width:0}
@@ -434,7 +434,7 @@ tr:last-child td{border-bottom:0}
   border-top:1px solid #eaecf0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
  .bottomNav a,.bottomNav button{display:flex;flex-direction:column;align-items:center;gap:3px;
   padding:6px 2px;border:0;background:none;cursor:pointer;color:#667085;
-  font:600 .66rem Inter,-apple-system,'Segoe UI',Roboto,sans-serif;border-radius:10px;
+  font:600 .66rem 'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,sans-serif;border-radius:10px;
   min-width:0}
  .bottomNav span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
  .bottomNav .bottomOn{color:#5b21b6}
@@ -472,3 +472,46 @@ tr:last-child td{border-bottom:0}
   text-align:center;padding:12px 10px;font-size:.92rem;line-height:1.25}
 }
 @media(max-width:340px){.mobileTop .modePill{display:none}}
+
+/* ===== v15: Plus Jakarta Sans + professional button system ===== */
+:root{--font:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+ --primary:#5b21b6;--primary-dark:#4c1d95;--ink:#101828;--border:#d0d5dd}
+body,button,input,select,textarea{font-family:var(--font)}
+h1,h2,h3,.brand,.v,.stat .v{font-family:var(--font);letter-spacing:-.02em}
+.v,.stat .v,td,.mockRow b{font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ background:var(--primary);color:#fff;border:1px solid var(--primary);
+ border-radius:10px;padding:10px 18px;min-height:42px;
+ font:600 .95rem/1.2 var(--font);letter-spacing:-.01em;text-decoration:none;
+ cursor:pointer;white-space:nowrap;
+ box-shadow:0 1px 2px rgba(16,24,40,.08),inset 0 1px 0 rgba(255,255,255,.12);
+ transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .12s ease}
+.btn:hover{background:var(--primary-dark);border-color:var(--primary-dark);
+ box-shadow:0 4px 10px rgba(91,33,182,.22);transform:translateY(-1px)}
+.btn:active{transform:scale(.98);box-shadow:0 1px 2px rgba(16,24,40,.1)}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(91,33,182,.25)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--border);
+ box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.btn.ghost:hover{background:#f9fafb;border-color:#b8c0cc;box-shadow:0 2px 6px rgba(16,24,40,.08)}
+.btn.ghost:active{transform:scale(.98)}
+.btn.danger{background:#fff;color:#b42318;border:1px solid #fecdca;box-shadow:none}
+.btn.danger:hover{background:#fef3f2;border-color:#fda29b;box-shadow:none}
+.btnSm{padding:8px 14px;min-height:36px;font-size:.875rem;border-radius:9px}
+.btnLg{padding:13px 26px;min-height:50px;font-size:1rem;border-radius:11px}
+.cta .btn{background:#fff;color:var(--primary);border-color:#fff}
+.cta .btn:hover{background:#f4f3ff;border-color:#f4f3ff}
+.auth .btn,.authBtn{width:100%;min-height:48px;font-size:1rem}
+.seg{display:inline-flex;background:#f2f4f7;border:1px solid #eaecf0;border-radius:11px;padding:4px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:8px 18px;
+ font:600 .9rem var(--font);color:#475467;cursor:pointer;transition:all .15s ease}
+.seg button:hover{color:var(--ink)}
+.seg button.on,.seg button.active,.seg button[aria-selected="true"]{
+ background:var(--primary);color:#fff;box-shadow:0 1px 3px rgba(91,33,182,.3)}
+.netpick button{font-family:var(--font);transition:border-color .15s,box-shadow .15s,transform .12s}
+.netpick button:active{transform:scale(.98)}
+@media(max-width:760px){
+ .btn{min-height:44px}
+ .ctaRow .btn{width:100%}
+ .devRow .btn{flex:1}
+}
