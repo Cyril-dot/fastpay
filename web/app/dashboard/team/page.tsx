@@ -13,11 +13,9 @@ export default function Page(){
   else setMsg(r.data.error||'Could not invite');}
  async function remove(id:string){
   await api('/api/team',{method:'DELETE',body:JSON.stringify({id})});load();}
- return(<>
+ return(<><div className="pageHead"><h2>Team</h2></div>
   {msg&&<div className="toast">{msg}</div>}
   <Card title="Team">
-   <p className="muted">Invite people to view or manage this business. Admins can
-    move money; viewers can only look.</p>
    <div className="setgrid">
     <label>Email<input className="inp" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="teammate@business.example"/></label>
     <label>Role<select className="inp" value={role} onChange={e=>setRole(e.target.value)}>
@@ -29,5 +27,5 @@ export default function Page(){
    <div className="tableWrap"><table className="tbl"><thead><tr><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
    <tbody>{rows.map(r=>(<tr key={r.id}><td>{r.email}</td><td>{r.role}</td><td>{r.status}</td>
     <td><button className="btn danger btnSm" onClick={()=>remove(r.id)}>Remove</button></td></tr>))}</tbody></table></div>
-   :<Empty text="No teammates yet — it is just you"/>}</Card>
+   :<Empty text="No teammates yet"/>}</Card>
  </>);}

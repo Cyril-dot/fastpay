@@ -13,7 +13,7 @@ export default function Payouts(){
    body:JSON.stringify({amount:+amount,phone,network})});
   setMsg(r.ok?'Payout '+r.data.status:(r.data.error||'Payout failed'));load();
  }
- return(<><Card title="Request payout">
+ return(<><div className="pageHead"><h2>Payouts</h2></div><Card title="Request payout">
   {msg&&<div className="toast">{msg}</div>}
   <div className="setgrid">
    <label>Amount (GH₵)<input className="inp" type="number" value={amount}

@@ -5,13 +5,13 @@ import {Card} from '@/components/ui';
 // Income made minus commission (net). No transactions endpoint yet, so the
 // series is honest zeros with a real axis — it fills in when data lands.
 const PERIODS={
- Daily:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Today'],total:'GH₵ 0.00 made today'},
- Weekly:{labels:['W1','W2','W3','W4'],total:'GH₵ 0.00 made this month'},
- Monthly:{labels:['Jan','Mar','May','Jul','Sep','Nov'],total:'GH₵ 0.00 made this year'},
+ Daily:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Today'],total:'GH₵ 0.00'},
+ Weekly:{labels:['W1','W2','W3','W4'],total:'GH₵ 0.00'},
+ Monthly:{labels:['Jan','Mar','May','Jul','Sep','Nov'],total:'GH₵ 0.00'},
 } as const;
 type Period=keyof typeof PERIODS;
 
-export function IncomeChart({title='Income (net of commission)'}:{title?:string}){
+export function IncomeChart({title='Income (net)'}:{title?:string}){
  const [period,setPeriod]=useState<Period>('Daily');
  const {labels,total}=PERIODS[period];
  const W=640,H=220,padL=44,padB=28,padT=16;
@@ -40,7 +40,7 @@ export function IncomeChart({title='Income (net of commission)'}:{title?:string}
      <text x={x} y={H-8} textAnchor="middle" fontSize="11" fill="#667085">{l}</text>
     </g>);})}
    <text x={padL+innerW/2} y={padT+innerH/2} textAnchor="middle"
-    fontSize="13" fill="#98a2b3">No income yet — collections will chart here</text>
+    fontSize="13" fill="#98a2b3">No income yet</text>
   </svg>
   <div className="incomeBreak">
    <div><span>Period</span><b>{period}</b></div>

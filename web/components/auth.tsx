@@ -11,14 +11,6 @@ export function AuthShell({admin,title,sub,children,foot}:{
    <div>
     {admin&&<span className="adminBadge">ADMIN CONSOLE</span>}
     <h2>{admin?'Run the platform.':'Accept payments. Settle same day.'}</h2>
-    <p>{admin
-      ?'Commissions, provider keys, merchants and payouts — platform staff only.'
-      :'One integration for MTN, Telecel and AirtelTigo Mobile Money, with direct prompt, signed webhooks and net settlement.'}</p>
-    <ul className="authPoints">
-     <li>Direct MoMo push — no redirect</li>
-     <li>Commission deducted immediately, net credited</li>
-     <li>ip_live_ and ip_test_ API keys</li>
-    </ul>
    </div>
    <p className="authFoot">InstantPay · Mobile Money for Ghana</p>
   </aside>
@@ -26,7 +18,7 @@ export function AuthShell({admin,title,sub,children,foot}:{
    <div className="authCard">
     <div className="authMobileLogo"><Logo/>
      {admin&&<span className="adminBadge">ADMIN</span>}</div>
-    <h1>{title}</h1><p className="muted">{sub}</p>
+    <h1>{title}</h1>{sub&&<p className="muted">{sub}</p>}
     {children}
     {foot}
    </div>

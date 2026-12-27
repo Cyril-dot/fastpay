@@ -17,7 +17,7 @@ function ResetForm(){
   setBusy(false);setErr(!r.ok);setDone(r.ok);
   setMsg(r.ok?'Password reset. Sign in with your new password.'
    :(r.data.error||'Could not reset password — request a new link.'));}
- return(<AuthShell title="Reset password" sub="Choose a new password for your merchant account."
+ return(<AuthShell title="Reset password" sub=""
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
    <Link href="/login" className="authLink">Back to sign in</Link></p>}>
   {msg&&<div className={err?'toast err':'toast ok'}>{msg}</div>}

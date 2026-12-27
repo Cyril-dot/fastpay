@@ -13,7 +13,7 @@ export default function Page(){
   else setMsg(r.data.error||'Could not create invoice');}
  async function remove(id:string){
   await api('/api/invoices',{method:'DELETE',body:JSON.stringify({id})});load();}
- return(<>
+ return(<><div className="pageHead"><h2>Invoices</h2></div>
   {msg&&<div className="toast">{msg}</div>}
   <Card title="Create invoice">
    <div className="setgrid">
@@ -22,8 +22,6 @@ export default function Page(){
     <label>Note<input className="inp" value={f.note} onChange={e=>setF({...f,note:e.target.value})} placeholder="What is this for?"/></label>
    </div>
    <button className="btn" style={{marginTop:16}} onClick={create}>Create invoice</button>
-   <p className="muted" style={{marginTop:10}}>Share the pay link with your customer;
-    the invoice marks paid automatically when the payment confirms.</p>
   </Card>
   <Card title="Invoices">{rows.length?
    <div className="tableWrap"><table className="tbl"><thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Status</th><th>Pay link</th><th></th></tr></thead>

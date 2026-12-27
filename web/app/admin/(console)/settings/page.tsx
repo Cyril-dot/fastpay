@@ -22,8 +22,7 @@ export default function AdminSettings(){
   loadKeys();
  },[]);
  if(!s)return(<>
-  <div className="pageHead"><h2>Settings</h2>
-   <p>Payout mode, commissions, provider keys and API keys.</p></div>
+  <div className="pageHead"><h2>Settings</h2></div>
   {loadErr?<div className="toast err">{loadErr}</div>
    :<Card><p className="muted">Loading settings…</p></Card>}</>);
  const num=(k:keyof Settings)=>(e:React.ChangeEvent<HTMLInputElement>)=>
@@ -97,7 +96,7 @@ export default function AdminSettings(){
    selectedGateway:'onewallet',gateways:{onewallet:next}})});
   setBusy('');
   if(r.ok){setS(r.data);setMsg({ok:true,text:next.enabled
-   ?'One Wallet ON — selected gateway, payments route here.'
+   ?'One Wallet ON'
    :'One Wallet OFF — payments return provider disabled, nothing substituted.'});}
   else fail('Gateway save');
  }
@@ -118,21 +117,13 @@ export default function AdminSettings(){
   </label>);
  const overrides=Object.entries(s.merchantCommissions||{});
  return(<>
-  <div className="pageHead"><h2>Settings</h2>
-   <p>Payout mode, commissions, provider keys and API keys.
-    Changes apply on save — no redeploy.</p></div>
+  <div className="pageHead"><h2>Settings</h2></div>
   {msg&&<div className={msg.ok?'toast ok':'toast err'} role="status">{msg.text}</div>}
 
-  <Card title="Active gateway — applies to all merchants">
-   <p className="secDesc">Admin picks the gateway every merchant payment
-    routes through. Selected = active, never substituted. Keys and webhook
-    secret are set here per gateway — merchants never see the gateway name
-    or its keys.</p>
+  <Card title="Active gateway">
    <div className="toggleRow">
     <div><b>One Wallet</b>
-     <small>{gw.enabled?'ON — selected, payments route here. Direct MoMo push, MTN / Telecel / AirtelTigo.'
-      :'OFF — payments honestly return provider disabled.'}
-      {secretStatus?.providerApiKey==='set'?' Key set.':' No key set yet.'}</small></div>
+     <small>{gw.enabled?'ON':'OFF'} · {secretStatus?.providerApiKey==='set'?'Key set':'No key'}</small></div>
     <label className="switch" aria-label="One Wallet enabled">
      <input type="checkbox" checked={gw.enabled} disabled={busy==='gateway'}
       onChange={e=>saveGateway({enabled:e.target.checked})}/><i/></label>
@@ -153,8 +144,6 @@ export default function AdminSettings(){
   </Card>
 
   <Card title="Gateway credentials & webhook secret">
-   <p className="secDesc">One Wallet rail keys, set here in admin — never in
-    env, never shown again after saving. Blank fields keep their saved value.</p>
    <div className="setgrid">
     {sec('providerApiKey','Provider API key')}
     {sec('providerSecret','Provider API secret')}
@@ -162,20 +151,13 @@ export default function AdminSettings(){
     {sec('webhookSecret','Webhook secret')}
     {sec('merchantWebhookUrl','Merchant webhook URL','text','https://merchant.example.com/webhook')}
    </div>
-   <p className="secDesc">Webhook endpoint — register this URL with the
-    gateway provider: <code>https://fastpay-ohhb.onrender.com/api/webhook</code></p>
    <div className="saveBar">
     <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>
      {busy==='secrets'?'Saving…':'Save keys'}</button>
-    <p className="muted">No provider key = payments honestly return
-     provider not configured.</p>
    </div>
   </Card>
 
   <Card title="Payout & commission">
-   <p className="secDesc">Platform defaults for every merchant.
-    Deposit commission is deducted immediately when money enters —
-    merchants are credited net only.</p>
    <div className="setgrid">
     <label>Payout mode<select className="inp" value={s.payoutMode}
      onChange={e=>setS({...s,payoutMode:e.target.value})}>
@@ -200,9 +182,7 @@ export default function AdminSettings(){
      value={s.autoApproveLimit} onChange={num('autoApproveLimit')}/></label>
    </div>
    <div className="toggleRow">
-    <div><b>Offer instant payout</b>
-     <small>Merchants can choose instant for the extra fee above.
-      Never compulsory.</small></div>
+    <div><b>Offer instant payout</b></div>
     <label className="switch" aria-label="Offer instant payout">
      <input type="checkbox" checked={s.instantEnabled}
       onChange={e=>setS({...s,instantEnabled:e.target.checked})}/><i/></label>
@@ -210,13 +190,10 @@ export default function AdminSettings(){
    <div className="saveBar">
     <button className="btn" disabled={busy==='settings'} onClick={saveSettings}>
      {busy==='settings'?'Saving…':'Save settings'}</button>
-    <p className="muted">Applies to new payments and payouts.</p>
    </div>
   </Card>
 
   <Card title="Commission per merchant">
-   <p className="secDesc">Override the platform rates for one merchant.
-    Leave a field blank to keep the platform default for it.</p>
    <div className="setgrid">
     <label>Merchant ID<input className="inp" value={merchant}
      onChange={e=>setMerchant(e.target.value)} placeholder="merchant-id"/></label>
@@ -252,13 +229,10 @@ export default function AdminSettings(){
        </span></td>
       </tr>))}
     </tbody></table>)
-   :<Empty text="No merchant overrides yet — everyone is on platform default"/>}
+   :<Empty text="No merchant overrides yet"/>}
   </Card>
 
   <Card title="InstantPay API keys">
-   <p className="secDesc">Issue <code>ip_live_…</code> / <code>ip_test_…</code>
-    merchant keys. A key is shown once and stored hashed — copy it into the
-    merchant's server environment, never browser code.</p>
    <div className="devRow">
     <button className="btn" disabled={busy==='key-live'} onClick={()=>issue('live')}>
      {busy==='key-live'?'Issuing…':'Issue ip_live key'}</button>

@@ -15,17 +15,15 @@ export default function Merchants(){
  });},[]);
  const pct=(v?:number)=>v===undefined||v===null?'Platform default':v+'%';
  return(<>
-  <div className="pageHead"><h2>Merchants</h2>
-   <p>Merchants with their own commission rates. Everyone else pays the
-    platform default set in Settings.</p></div>
+  <div className="pageHead"><h2>Merchants</h2></div>
   {err&&<div className="toast err">{err}</div>}
-  <div className="grid">
+  <div className="grid statsGrid">
    <div className="card stat statCard"><div className="k">Custom commission</div>
     <div className="v">{rows?rows.length:'—'}</div>
-    <div className="s">Merchants with an override</div></div>
+    </div>
    <div className="card stat statCard"><div className="k">Everyone else</div>
     <div className="v">Default</div>
-    <div className="s">Platform commission applies</div></div>
+    </div>
   </div>
   <Card title="Merchant accounts">
    {accounts.length?<table className="admTable"><thead><tr>
@@ -57,8 +55,6 @@ export default function Merchants(){
     </tbody></table>)
    :(<div className="emptyCta">
      <Empty text="No merchants with custom commission yet"/>
-     <p>Set a merchant's own deposit and withdrawal rates in Settings —
-      they apply immediately, no code change.</p>
      <Link className="btn" href="/admin/settings">Set merchant commission</Link>
     </div>)}
   </Card>

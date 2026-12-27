@@ -69,17 +69,13 @@ export default function Docs(){
   <nav><Link href="/dashboard/developers">Developers</Link>
   <Link href="/login">Sign in</Link><Link href="/signup">Create account</Link></nav></div>
  <div className="docHero"><span className="docPill">DEVELOPER DOCUMENTATION</span>
-  <h1>InstantPay API</h1>
-  <p className="muted">Accept Mobile Money in Ghana — MTN MoMo, Telecel Cash and
-  AirtelTigo Money — with a direct prompt on the customer phone. No checkout
-  redirect, no card or bank rails. Commission is deducted immediately when
-  money lands, so you are always credited net.</p></div>
+  <h1>InstantPay API</h1><p className="muted">MTN · Telecel · AirtelTigo</p></div>
  <div className="docGrid">
  <aside className="docSide">{SECTIONS.map(([id,label])=>(
   <a key={id} href={'#'+id}>{label}</a>))}</aside>
  <main>
  <Sec id="overview" title="Overview">
-  <p>One integration covers collections and payouts:</p>
+  
   <ol><li>Create a payment — the customer gets a MoMo prompt on their phone and approves with their PIN. Read <code>next_action</code> in the response — branch on its type, do not assume one shape.</li>
   <li>Confirm by webhook or status re-query. Never deliver on the create response alone.</li>
   <li>Your balance is credited net of commission, exactly once per reference.</li>
@@ -338,10 +334,6 @@ function verify(rawBody, signature, secret) {
   <li>Admin password changed from the default on the backend host.</li></ol></Sec>
 
  <Sec id="rail" title="Payment rail">
-  <div className="docNote"><p>Collections and payouts run on a fully integrated
-  underlying MoMo rail. It stays hidden: your customers see InstantPay, your
-  integration uses InstantPay keys and endpoints only, and provider errors are
-  surfaced verbatim when a prompt cannot be sent. Deposit commission is
-  deducted immediately on credit — merchant gets net only.</p></div></Sec>
+  <div className="docNote"><p>InstantPay keys/endpoints only. Net credit.</p></div></Sec>
  </main></div></div>);
 }

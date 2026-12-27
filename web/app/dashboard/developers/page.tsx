@@ -71,13 +71,10 @@ const payment = await res.json();
 // status: "prompt_sent" — customer approves on their phone
 // customer approves the prompt on their phone`;
 
- return(<>
+ return(<><div className="pageHead"><h2>Developers</h2></div>
   {msg&&<div className="toast">{msg}</div>}
 
   <Card title="API keys">
-   <p className="muted">Create keys for your integration. Live keys move real money;
-    test keys move none. A key is shown <strong>once</strong> — copy it into your
-    server environment, never into browser code.</p>
    <div className="devRow">
     <div className="seg" role="tablist" aria-label="Key mode">
      <button className={mode==='test'?'segOn':''} onClick={()=>setMode('test')}>Test</button>
@@ -100,7 +97,7 @@ const payment = await res.json();
     </div>}
    <h4 style={{margin:'22px 0 10px'}}>Your keys</h4>
    {keys===null?<p className="muted">Loading keys…</p>
-    :keys.length===0?<Empty text="No keys issued yet. Create your first test key above."/>
+    :keys.length===0?<Empty text="No keys yet"/>
     :<div className="tableWrap"><table className="tbl"><thead><tr>
        <th>Key</th><th>Mode</th><th>Created</th><th>Status</th><th></th></tr></thead>
       <tbody>{keys.map((k,i)=>(<tr key={i}>
@@ -111,14 +108,9 @@ const payment = await res.json();
        <td>{!k.revoked&&<button className="btn danger btnSm"
          onClick={()=>revoke(k)}>Revoke</button>}</td>
       </tr>))}</tbody></table></div>}
-   <p className="muted" style={{marginTop:10}}>Lost or leaked a key? Create a new one,
-    switch your server over, then revoke the old key here immediately.</p>
   </Card>
 
   <Card title="Webhooks">
-   <p className="muted">InstantPay sends signed events to your server when a payment
-    succeeds or fails and when a payout lands. Verify the signature, re-query the
-    payment, then fulfil once.</p>
    <label>Your webhook URL
     <input className="inp" placeholder="https://yourshop.example/webhooks/instantpay"
      value={hookUrl} onChange={e=>setHookUrl(e.target.value)}/></label>
@@ -126,9 +118,7 @@ const payment = await res.json();
     <button className="btn" onClick={saveHook}>Save webhook URL</button>
     <button className="btn ghost" onClick={testHook}>Send test event</button>
    </div>
-   <p className="muted" style={{marginTop:12}}>Events are signed with
-    <code> x-signature</code> (HMAC). Your endpoint must return 200 fast and
-    dedupe on the event reference. Send a test event above to check your URL.</p>
+   <p className="muted" style={{marginTop:12}}>Signed: <code>x-signature</code></p>
    <pre>{`POST /webhooks/instantpay
 { "type": "payment_intent.succeeded",
   "data": { "reference": "order-4471",
@@ -149,21 +139,12 @@ const payment = await res.json();
    <button className="btn ghost btnSm" onClick={()=>copy(js,'js')}>
     {copied==='js'?'Copied':'Copy JavaScript'}</button>
    <h4 style={{margin:'22px 0 8px'}}>3. Confirm before fulfilling</h4>
-   <p className="muted">Wait for the signed webhook, or re-query the payment.
-    Fulfil only on confirmed success, exactly once per reference. Deposit
-    commission is deducted immediately when money enters — you are credited
-    the net amount.</p>
    <h4 style={{margin:'22px 0 8px'}}>4. Payout to MoMo</h4>
    <pre>{`curl -X POST ${base}/api/payouts \\
   -H "Authorization: Bearer ip_live_..." \\
   -H "Content-Type: application/json" \\
   -d '{"amount":1000,"phone":"0244123456","network":"MTN"}'`}</pre>
    <h4 style={{margin:'22px 0 8px'}}>Errors</h4>
-   <p className="muted">Branch on the error code, show the message.
-    <code> invalid_credentials</code> — key wrong or revoked.
-    <code> provider_not_configured</code> — rail not live yet, no prompt sent.
-    A payment still processing is not failed: wait for the webhook, never
-    create a second payment for the same order.</p>
    <p style={{marginTop:16}}><Link className="btn" href="/docs">Full API docs</Link></p>
   </Card>
 

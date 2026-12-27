@@ -26,17 +26,15 @@ export default function AdminPayouts(){
   ['pending_approval','queued','processing'].includes(p.status));
  const pendingTotal=pending.reduce((a,p)=>a+Number(p.amount||0),0);
  return(<>
-  <div className="pageHead"><h2>Payouts</h2>
-   <p>Merchant payout queue. Amounts show gross, commission fee and the
-    net that lands on the MoMo account.</p></div>
+  <div className="pageHead"><h2>Payouts</h2></div>
   {err&&<div className="toast err">{err}</div>}
-  <div className="grid">
+  <div className="grid statsGrid">
    <div className="card stat statCard"><div className="k">In queue</div>
     <div className="v">{rows?pending.length:'—'}</div>
     <div className="s">{pending.length?'Waiting to settle':'Queue clear'}</div></div>
    <div className="card stat statCard"><div className="k">Queue total</div>
     <div className="v">{rows?money(pendingTotal):'—'}</div>
-    <div className="s">Gross, before commission</div></div>
+    </div>
   </div>
   <Card title="Payout queue">
    {rows===null?<p className="muted">Loading payouts…</p>
@@ -65,14 +63,9 @@ export default function AdminPayouts(){
        </span></td>
       </tr>);})}
     </tbody></table>
-    <p className="muted" style={{marginTop:14}}>Approve sends the payout to the
-     selected gateway; reject stops it. Auto-approved payouts settle by the
-     payout mode and limit in Settings.</p>
    </>)
    :(<div className="emptyCta">
      <Empty text="No payouts yet"/>
-     <p>When merchants request payouts they land here with amount, fee,
-      net and status.</p>
     </div>)}
   </Card>
  </>);

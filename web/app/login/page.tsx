@@ -15,7 +15,7 @@ export default function Login(){
    location.href='/dashboard';}
   else setMsg(r.data.error||'Sign in failed — try again.');
  }
- return(<AuthShell title="Welcome back" sub="Sign in to your InstantPay dashboard."
+ return(<AuthShell title="Welcome back" sub=""
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
    New here? <Link href="/signup" className="authLink">Create account</Link></p>}>
   {msg&&<div className="toast err">{msg}</div>}

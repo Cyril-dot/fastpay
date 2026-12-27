@@ -10,16 +10,15 @@ export default function Page(){
  useEffect(()=>{api('/api/settings').then(r=>r.ok&&setS(r.data));
   api('/api/balances').then(r=>r.ok&&setB(r.data));
   api('/api/payouts').then(r=>r.ok&&setPays(r.data));},[]);
- const stats=[['Available balance',money(b?.available),'Ready to withdraw'],
-  ['Collected (net)',money(b?.collected),'After commission'],
-  ['Settlement schedule',s?s.settlement:'—','Set by InstantPay admin'],
+ const stats=[['Available balance',money(b?.available),''],
+  ['Collected (net)',money(b?.collected),''],
+  ['Settlement schedule',s?s.settlement:'—',''],
   ['Payout mode',s?s.payoutMode:'—',s&&s.instantEnabled?'Instant available':'Standard']];
- return(<>
-  <div className="grid">{stats.map(([k,v,sub])=>(
+ return(<><div className="pageHead"><h2>Settlements</h2></div>
+  <div className="grid statsGrid">{stats.map(([k,v,sub])=>(
    <div className="card stat statCard" key={k}><div className="k">{k}</div>
    <div className="v">{v}</div><div className="s">{sub}</div></div>))}</div>
-  <Card title="Settlements"><p className="muted">Collections settle into your payout
-   balance, net of deposit commission deducted immediately.</p>
+  <Card title="Settlements">
    {pays.length?pays.map((p:any)=>(<p className="muted" key={p.id}>
      {p.id} · net {money(p.net)} · {p.status} · {new Date(p.createdAt).toLocaleString()}</p>))
     :<Empty text="No settlements yet"/>}

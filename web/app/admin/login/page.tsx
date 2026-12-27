@@ -18,7 +18,7 @@ export default function AdminLogin(){
   else setMsg(r.data.error||'Email or password is incorrect');
  }
  return(<AuthShell admin title="Admin sign in"
-  sub="Separate from merchant accounts. Platform staff only."
+  sub=""
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
    Merchant? <Link href="/login" className="authLink">Merchant sign in</Link></p>}>
   {msg&&<div className="toast err">{msg}</div>}

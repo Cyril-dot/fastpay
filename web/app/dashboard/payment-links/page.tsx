@@ -19,8 +19,7 @@ export default function Links(){
  async function remove(ref:string){
   await api('/api/payment-links',{method:'DELETE',body:JSON.stringify({ref})});load();}
  return(<>
-  <div className="pageHead"><h2>Payment links</h2>
-   <p>Create a link, share it anywhere — customer pays by direct MoMo prompt.</p></div>
+  <div className="pageHead"><h2>Payment links</h2></div>
   {msg&&<div className="toast" role="status">{msg}</div>}
   <Card title="Create payment link">
    <div className="setgrid">
@@ -44,7 +43,7 @@ export default function Links(){
       <button className="btn danger btnSm" onClick={()=>remove(l.ref)}>Delete</button>
      </div>
     </div>))
-   :<Empty text="No payment links yet — create your first above"/>}
+   :<Empty text="No payment links yet"/>}
   </Card>
  </>);
 }

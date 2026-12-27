@@ -46,7 +46,6 @@ function PayInner(){
    <label>Amount (GH₵)<input className="inp" type="number" min="1" inputMode="decimal"
     value={amount} readOnly={locked} disabled={locked}
     onChange={e=>setAmount(e.target.value)} placeholder="250"/></label>
-   {locked&&<p className="muted" style={{marginTop:-6}}>Amount set by payment link.</p>}
    <div className="netpick">{NETS.map(([n,label])=>(
     <button key={n} type="button" className={network===n?'on':''} onClick={()=>setNetwork(n)}>
      <NetworkBadge net={n}/><div style={{height:8}}/>{label}</button>))}</div>
@@ -55,7 +54,6 @@ function PayInner(){
    <button className="btn" style={{width:'100%',padding:16}} disabled={busy||sent} onClick={pay}>
     {busy?'Sending prompt…':sent?'Prompt sent':'Pay now'}</button>
    </>}
-   <p className="muted" style={{textAlign:'center'}}>1. Enter number · 2. Approve prompt · 3. Done<br/>Secured by InstantPay</p>
   </Card></div>);
 }
 export default function Pay(){

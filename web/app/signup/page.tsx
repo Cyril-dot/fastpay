@@ -13,7 +13,7 @@ export default function Signup(){
   if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token,true);
    location.href='/dashboard/verification';}
   else setMsg(r.data.error||'Could not create account — try again.');}
- return(<AuthShell title="Create your account" sub="Apply to accept Mobile Money in Ghana. Your application is submitted for admin approval."
+ return(<AuthShell title="Create your account" sub=""
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
    Already have an account? <Link href="/login" className="authLink">Sign in</Link></p>}>
   {msg&&<div className="toast err">{msg}</div>}

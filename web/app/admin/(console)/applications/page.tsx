@@ -19,9 +19,7 @@ export default function Page(){
    ?' approved — verified, payment links live.':' rejected.')});load();}
   else setMsg({ok:false,text:r.data.error||'Decision failed — sign in as admin again.'});}
  return(<>
-  <header className="mainhead"><div><h2>Applications</h2>
-   <p>Every signup creates an application. Merchant submits Ghana Card and
-    business details, then admin approves to unlock live payment links.</p></div></header>
+  <header className="mainhead"><div><h2>Applications</h2></div></header>
   {msg&&<div className={msg.ok?'toast ok':'toast err'} role="status">{msg.text}</div>}
   <Card>{rows===null?<p className="muted">Loading applications…</p>
    :rows.length?<div className="tableWrap"><table className="tbl"><thead><tr>

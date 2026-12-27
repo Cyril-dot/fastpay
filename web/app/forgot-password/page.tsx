@@ -13,7 +13,7 @@ export default function Forgot(){
   setBusy(false);setErr(!r.ok);
   setMsg(r.ok?'If an account exists for that email, reset instructions have been sent. The link expires in 1 hour.'
    :(r.data.error||'Could not request a reset — try again.'));}
- return(<AuthShell title="Forgot password" sub="Enter your merchant account email and we will send reset instructions."
+ return(<AuthShell title="Forgot password" sub=""
   foot={<p className="muted" style={{textAlign:'center',marginTop:18}}>
    Remembered it? <Link href="/login" className="authLink">Sign in</Link></p>}>
   {msg&&<div className={err?'toast err':'toast ok'}>{msg}</div>}
@@ -24,5 +24,4 @@ export default function Forgot(){
    <button className="btn authBtn" disabled={busy}>
     {busy?'Sending…':'Send reset instructions'}</button>
   </form>
-  <p className="muted" style={{marginTop:16}}>Admin console password is separate — it is set on the backend (ADMIN_PASSWORD).</p>
  </AuthShell>);}

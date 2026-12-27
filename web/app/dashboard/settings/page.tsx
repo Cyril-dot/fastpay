@@ -34,7 +34,7 @@ export default function Settings(){
    body:JSON.stringify({password:closePw})});
   setErr(!r.ok);setMsg(r.ok?'Closure requested — admin will settle money in flight first.'
    :(r.data.error||'Could not request closure'));}
- return(<>
+ return(<><div className="pageHead"><h2>Account</h2></div>
   {loading&&<div className="toast">Loading your account…</div>}
   {msg&&<div className={err?'toast err':'toast'}>{msg} {err&&<button className="btn ghost btnSm" onClick={load}>Retry</button>}</div>}
   <Card title="Business profile">
@@ -46,8 +46,6 @@ export default function Settings(){
    <button className="btn" style={{marginTop:16}} onClick={save} disabled={loading||saving}>{saving?'Saving…':'Save profile'}</button>
   </Card>
   <Card title="Payout MoMo account">
-   <p className="muted">Withdrawals land here. Check the number carefully — payouts
-    to a wrong number cannot be reversed.</p>
    <div className="setgrid">
     <label>Network<select className="inp" value={f.network} onChange={set('network')}>
      <option>MTN</option><option>Telecel</option><option>AirtelTigo</option></select></label>
@@ -72,8 +70,6 @@ export default function Settings(){
    <button className="btn" style={{marginTop:16}} onClick={changePw}>Change password</button>
   </Card>
   <Card title="Danger zone">
-   <p className="muted">Closing your InstantPay account stops all collections and
-    payouts. Admin settles money in flight first. Confirm with your password.</p>
    <label>Password<input className="inp" type="password" value={closePw}
     onChange={e=>setClosePw(e.target.value)} autoComplete="current-password"/></label>
    <button className="btn danger" style={{marginTop:16}} onClick={close}>Request account closure</button>

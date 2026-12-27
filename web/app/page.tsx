@@ -26,11 +26,11 @@ export default function Home(){
    <div>
     <span className="pill">PAYMENT INFRASTRUCTURE FOR GHANA</span>
     <h1>Accept payments.<br/><span className="grad">Settle same day.</span></h1>
-    <p>One integration for Mobile Money — MTN, Telecel and AirtelTigo. Direct prompt on the customer phone, commission deducted immediately, net amount credited to you.</p>
+    <p>MTN · Telecel · AirtelTigo</p>
     <p className="ctaRow">
      <Link className="btn" href="/signup">Create free account</Link>
      <Link className="btn ghost" href="/dashboard">View the dashboard</Link></p>
-    <p className="muted">No setup or monthly fees · Direct MoMo push · Free test mode</p>
+    
    </div>
    <div className="heroVisual">
     <div className="mock">
@@ -47,20 +47,18 @@ export default function Home(){
    </div>
   </div>
   </div>
-  <section className="block wrap" id="products"><h2>Everything you need to get paid</h2>
+  <section className="block wrap" id="products"><h2>Products</h2>
    <div className="grid">{PRODUCTS.map(([d,t,desc])=>(
-    <div className="card prod" key={t}><div className="icon"><Icon d={d}/></div>
-     <h3>{t}</h3><p className="muted">{desc}</p></div>))}</div></section>
+    <div className="card prod" key={t}><div className="icon"><Icon d={d}/></div><h3>{t}</h3></div>))}</div></section>
   <section className="block wrap" style={{paddingTop:0}}><h2>How it works</h2>
    <div className="grid">
-    <Card title="1. Create a payment"><p className="muted">API or payment link. Customer gets a direct MoMo prompt — no redirect, no checkout page.</p></Card>
-    <Card title="2. Customer approves"><p className="muted">They approve the prompt on their phone with their MoMo PIN.</p></Card>
-    <Card title="3. You get credited"><p className="muted">Commission deducted immediately the money enters. You receive the net amount, confirmed by webhook.</p></Card>
+    <Card title="1. Create payment"/>
+    <Card title="2. Customer approves"/>
+    <Card title="3. Net credited"/>
    </div></section>
   <section className="wrap"><div className="dark">
    <span className="pill">DEVELOPERS</span>
    <h2 style={{fontSize:'2.2rem',letterSpacing:'-.03em'}}>Built for developers,<br/>priced for Ghana.</h2>
-   <p className="muted">Merchant keys are InstantPay keys — <code>ip_live_…</code> and <code>ip_test_…</code>. One call sends the prompt; signed webhooks confirm the money.</p>
    <pre>{`curl https://your-domain/api/payments \\
   -H "Authorization: Bearer ip_live_..." \\
   -H "Content-Type: application/json" \\
@@ -71,23 +69,23 @@ export default function Home(){
    <div className="grid">
     <div className="card stat statCard"><div className="k">Deposits</div>
      <div className="v">{s?s.payinCommissionPct+'%':'—'}</div>
-     <div className="s">per successful collection, deducted immediately</div></div>
+     </div>
     <div className="card stat statCard"><div className="k">Withdrawals</div>
      <div className="v">{s?s.payoutCommissionPct+'% + GH₵'+s.payoutFlatFee:'—'}</div>
-     <div className="s">per payout to MoMo</div></div>
+     </div>
     <div className="card stat statCard"><div className="k">Settlement</div>
      <div className="v">{s?s.settlement:'—'}</div>
-     <div className="s">admin-controlled payout schedule</div></div>
+     </div>
    </div></section>
   <section className="block wrap" style={{paddingTop:0}}><h2>Questions</h2>
    <div className="grid">
-    <Card title="Which networks?"><p className="muted">MTN MoMo, Telecel Cash and AirtelTigo Money — Mobile Money only, done properly.</p></Card>
-    <Card title="When do I get my money?"><p className="muted">Credited net the moment payment confirms. Payout schedule is set by admin — same day, T+1, T+2 or weekly.</p></Card>
-    <Card title="How do I integrate?"><p className="muted">Create an account, copy your ip_live_ key, one API call. Full docs with prompt and webhook flow included.</p></Card>
+    <Card title="Networks"><p className="muted">MTN · Telecel · AirtelTigo</p></Card>
+    <Card title="Settlement"><p className="muted">Same day · T+1 · T+2 · Weekly</p></Card>
+    <Card title="API"><p className="muted">ip_live_ key · <Link href="/docs">Docs</Link></p></Card>
    </div></section>
   <section className="wrap" style={{paddingBottom:72}}><div className="cta">
    <h2 style={{fontSize:'2.2rem',letterSpacing:'-.03em',marginTop:0}}>Start accepting MoMo today</h2>
-   <p>Create your account and send your first payment prompt in minutes.</p>
+   
    <Link className="btn" href="/signup">Create free account</Link>
   </div></section>
   <footer><div className="wrap"><Logo/>
@@ -97,7 +95,7 @@ export default function Home(){
     <div><b>Developers</b><Link href="/docs">Documentation</Link><Link href="/dashboard/developers">API keys</Link></div>
     <div><b>Networks</b><a>MTN MoMo</a><a>Telecel Cash</a><a>AirtelTigo Money</a></div>
    </div>
-   <p>Mobile Money collections and payouts for Ghana. Secured by InstantPay.</p>
+   
   </div></footer>
  </>);
 }

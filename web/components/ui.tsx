@@ -5,7 +5,7 @@ import {usePathname} from 'next/navigation';
 import {useEffect,useState} from 'react';
 import {api,clearToken} from '@/lib/api';
 export const Logo=()=>(<Link href="/" className="brand"><img src="/logo.svg" alt=""/><span>Instant<em>Pay</em></span></Link>);
-export const Card=({title,children}:{title?:string;children:React.ReactNode})=>(
+export const Card=({title,children}:{title?:string;children?:React.ReactNode})=>(
  <section className="card">{title&&<h3>{title}</h3>}{children}</section>);
 export const Empty=({text}:{text:string})=>(<div className="empty">{text}</div>);
 export const Icon=({d,size=22}:{d:string;size?:number})=>(<svg width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -44,7 +44,7 @@ const SEARCH='M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3';
 const MORE='M4 7h16M4 12h16M4 17h16';
 
 export function Shell({title,sub,links,children,admin}:{title:string;sub?:string;
- links:[string,string][];children:React.ReactNode;admin?:boolean}){
+ links:[string,string][];children?:React.ReactNode;admin?:boolean}){
  const pathname=usePathname()||'';
  const [moreOpen,setMoreOpen]=useState(false);
  const [searchOpen,setSearchOpen]=useState(false);
@@ -143,8 +143,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
      <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>
    </div>
-   <header className="mainhead"><div><h1>{title}</h1>
-   {sub&&<p>{sub}</p>}</div></header>{children}</main>
+   {children}</main>
 
   {moreOpen&&<div className="moreBackdrop" onClick={()=>setMoreOpen(false)}>
    <div className="moreSheet" onClick={e=>e.stopPropagation()}>

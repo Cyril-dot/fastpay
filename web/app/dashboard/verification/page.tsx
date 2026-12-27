@@ -11,13 +11,9 @@ export default function Page(){
   if(r.ok){setStatus(r.data.verification.status);
    setMsg('Submitted — InstantPay admin will review your documents.');}
   else setMsg(r.data.error||'Could not submit');}
- return(<>
+ return(<><div className="pageHead"><h2>Verification</h2></div>
   {msg&&<div className="toast">{msg}</div>}
   <Card title="Verification (KYC)">
-   <p className="muted">Live collections unlock after business verification.
-    InstantPay admin reviews your Ghana Card and business details, then activates
-    your live keys. Your full Ghana Card number is never stored — only a masked
-    copy and a hash.</p>
    <div className="setgrid">
     <label>Business name<input className="inp" value={f.businessName}
      onChange={e=>setF({...f,businessName:e.target.value})} placeholder="Registered business name"/></label>
