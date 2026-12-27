@@ -26,7 +26,7 @@ export default function Page(){
      <th>Business</th><th>Email</th><th>Ghana Card</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead>
     <tbody>{rows.map(m=>(<tr key={m.id}><td>{m.businessName}</td><td>{m.email}</td>
      <td>{m.verification.ghanaCardMasked||'Awaiting documents'}</td>
-     <td>{m.verification.submittedAt?new Date(m.verification.submittedAt).toLocaleString():'—'}</td>
+     <td>{m.verification.submittedAt?new Date(m.verification.submittedAt).toLocaleString():'—'}{m.application?.review_due_at?<><br/><span className="muted">due {new Date(m.application.review_due_at).toLocaleDateString('en-GB')}</span></>:null}</td>
      <td>{m.verification.status.replace(/_/g,' ')}</td>
      <td><span className="rowActions">
       <button className="btn btnXs" disabled={!!busy||m.verification.status!=='pending_review'}

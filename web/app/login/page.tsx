@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {AuthShell,PasswordField} from '@/components/auth';
-import {api,setToken} from '@/lib/api';
+import {api,setToken,isApproved} from '@/lib/api';
 export default function Login(){
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');
  const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);const [remember,setRemember]=useState(true);
@@ -12,7 +12,7 @@ export default function Login(){
   const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:email.trim().toLowerCase(),password})});
   setBusy(false);
   if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token,remember);
-   location.href='/dashboard';}
+   location.href=isApproved(r.data.merchant)?'/dashboard':'/pending';}
   else setMsg(r.data.error||'Sign in failed — try again.');
  }
  return(<AuthShell title="Welcome back" sub=""

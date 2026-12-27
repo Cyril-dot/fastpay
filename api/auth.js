@@ -13,9 +13,13 @@ module.exports=(req,res)=>{
     if(!phone)return res.status(400).json({error:'invalid Ghana phone number'});
     if(typeof b.password!=='string'||b.password.length<8)
       return res.status(400).json({error:'password must be at least 8 characters'});
-    const r=M.create({businessName:b.businessName,email:b.email,phone,password:b.password});
+    const card=b.ghanaCard?String(b.ghanaCard).replace(/\s/g,''):'';
+    if(card&&!/^GHA-\d{9}-\d$/i.test(card))
+      return res.status(400).json({error:'Ghana Card must look like GHA-XXXXXXXXX-X'});
+    const r=M.create({businessName:b.businessName,email:b.email,phone,password:b.password,
+      ghanaCard:card||undefined,registration:b.registration});
     if(r.error)return res.status(r.status).json({error:r.error});
-    notify(r.merchant.id,'Application submitted','Your InstantPay application is pending. Submit your Ghana Card and business details for verification — live payments unlock after admin approval. Test mode works now.');
+    notify(r.merchant.id,'Application submitted','Your InstantPay application is pending. Live payments unlock after admin approval.');
     notify(r.merchant.id,'New merchant signup',r.merchant.businessName+' ('+r.merchant.email+')','admin');
     return res.status(201).json({merchant:M.pub(r.merchant),...M.issueToken(r.merchant)});
   }

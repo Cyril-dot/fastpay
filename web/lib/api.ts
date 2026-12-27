@@ -22,6 +22,7 @@ export type Settings={payoutMode:string;settlement:string;instantEnabled:boolean
  payoutFlatFee:number;minPayout:number;autoApproveLimit:number;
  merchantCommissions?:Record<string,{depositPct?:number;withdrawalPct?:number;withdrawalFlatFee?:number}>;
  selectedGateway?:string;gateways?:Record<string,{enabled:boolean;commissionPct:number|null}>};
+export const isApproved=(m:any)=>!!m&&m.status==='active'&&m.verification?.status==='verified';
 export type Merchant={id:string;businessName:string;email:string;phone:string;network:string;
  payoutPhone:string;payoutName:string;webhookUrl:string;
  notifications:{email:boolean;sms:boolean;payout:boolean};status:string;

@@ -7,8 +7,8 @@ export default function Settings(){
  const [f,setF]=useState({businessName:'',email:'',phone:'',network:'MTN',payoutPhone:'',
   payoutName:'',notifyEmail:true,notifySms:false,notifyPayout:true});
  const [pw,setPw]=useState({currentPassword:'',newPassword:''});
- const [closePw,setClosePw]=useState('');const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
- const apply=(m:any)=>{const n=m.notifications||{};
+ const [closePw,setClosePw]=useState('');const [app,setApp]=useState<any>(null);const [mStatus,setMStatus]=useState('');const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
+ const apply=(m:any)=>{const n=m.notifications||{};setApp(m.application||null);setMStatus(m.status||'');
   setF({businessName:m.businessName||'',email:m.email||'',phone:m.phone||'',
    network:m.network||'MTN',payoutPhone:m.payoutPhone||m.phone||'',
    payoutName:m.payoutName||m.businessName||'',
@@ -37,6 +37,11 @@ export default function Settings(){
  return(<><div className="pageHead"><h2>Account</h2></div>
   {loading&&<div className="toast">Loading your account…</div>}
   {msg&&<div className={err?'toast err':'toast'}>{msg} {err&&<button className="btn ghost btnSm" onClick={load}>Retry</button>}</div>}
+  <Card title="Business & verification">
+   <p className="muted" style={{margin:0}}>{mStatus==='active'?'Verified':'Verification in progress'}
+    {app?` · Application ${app.status.replace(/_/g,' ')}`:''}
+    {app?.review_due_at?` · decision due ${new Date(app.review_due_at).toLocaleDateString('en-GB')}`:''}</p>
+  </Card>
   <Card title="Business profile">
    <div className="setgrid">
     <label>Business name<input className="inp" value={f.businessName} onChange={set('businessName')}/></label>
