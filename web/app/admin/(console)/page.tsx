@@ -3,27 +3,29 @@ import {useEffect,useState} from 'react';
 import {Card,Empty} from '@/components/ui';
 import {api,Settings} from '@/lib/api';
 import {IncomeChart} from '@/components/income';
+const money=(n:any)=>'GH₵'+Number(n||0).toFixed(2);
 export default function AdminHome(){
  const [s,setS]=useState<Settings|null>(null);
+ const [st,setSt]=useState<any>(null);
  // backend: checking | live | unreachable (network) | error (HTTP)
  const [backend,setBackend]=useState('checking');
- const [payouts,setPayouts]=useState<any[]>([]);
  useEffect(()=>{
   api('/api/settings').then(r=>{
    if(r.ok){setS(r.data);setBackend('live');}
    else setBackend(r.status===0?'unreachable':'error');});
-  api('/api/payouts').then(r=>r.ok&&Array.isArray(r.data)&&setPayouts(r.data));
+  api('/api/admin/stats').then(r=>{if(r.ok)setSt(r.data);});
  },[]);
- const pending=payouts.filter(p=>
-  ['pending','pending_approval','queued'].includes(p.status));
+ const pending=st?.pendingPayouts??0;
  const merchants=s?.merchantCommissions
   ?Object.keys(s.merchantCommissions).length:0;
  const stats:[string,string,string][]=[
-  ['Volume 30d','GH₵0.00',''],
-  ['Balance','GH₵0.00',''],
-  ['Payouts',String(pending.length),pending.length?'pending':'clear'],
+  ['Volume 30d',money(st?.volume30),st?st.payments+(st.payments===1?' payment':' payments'):''],
+  ['Balance',money(st?.balance),
+   st?'fee '+money(st.platform?.available):''],
+  ['Payouts',String(pending),pending?'pending':'clear'],
   ['Custom rates',String(merchants),'merchants'],
-  ['Success','—',''],
+  ['Success',st?.successRate==null?'—':st.successRate+'%',
+   st?.terminal?st.succeeded+'/'+st.terminal:''],
   ['Deposit fee',s?s.payinCommissionPct+'%':'—',''],
   ['Withdrawal fee',
    s?s.payoutCommissionPct+'%+GH₵'+s.payoutFlatFee:'—',''],
@@ -35,13 +37,14 @@ export default function AdminHome(){
  const sysRow=(name:string,sub:string,node:React.ReactNode)=>(
   <div className="sysRow" key={name}>
    <span>{name}<small>{sub}</small></span>{node}</div>);
+ const recent:any[]=st?.recent||[];
  return(<>
   <div className="pageHead"><h2>Overview</h2></div>
   <div className="grid statsGrid">{stats.map(([k,v,sub])=>(
    <div className="card stat statCard" key={k}><div className="k">{k}</div>
    <div className="v">{v}</div><div className="s">{sub}</div></div>))}</div>
 
-  <IncomeChart title="Platform income (net)"/>
+  <IncomeChart title="Platform income (net)" entries={st?.transactions||[]}/>
 
   <Card title="System status">
    <div className="sysRows">
@@ -53,7 +56,15 @@ export default function AdminHome(){
   </Card>
 
   <Card title="Recent activity">
-   <Empty text="No activity yet"/>
+   {recent.length?recent.map((t,i)=>(
+    <div className="activityRow" key={t.reference+i}><div>
+     <b>{t.kind==='payout'?'Payout · ':t.kind==='refund'?'Refund · ':''}{t.reference}</b>
+     <small>{[t.merchant,t.network,t.status,
+      t.at?new Date(t.at).toLocaleString():''].filter(Boolean).join(' · ')}</small></div>
+     <div style={{textAlign:'right'}}><b>{t.net<0?'−':'+'}{money(Math.abs(t.net))}</b>
+     {t.kind==='deposit'&&<small>gross {money(t.gross)} · fee {money(t.fee)}</small>}</div>
+    </div>))
+   :<Empty text="No activity yet"/>}
   </Card>
  </>);
 }

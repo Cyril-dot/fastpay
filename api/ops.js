@@ -23,6 +23,40 @@ module.exports=async(req,res)=>{
   const path=req.url.split('?')[0],b=req.body||{};
   const admin=auth.isAdmin(req),merchant=M.fromReq(req);
 
+  /* ---- admin overview stats: counted from the ledger, never hardcoded ---- */
+  if(path==='/api/admin/stats'){
+    if(!admin)return res.status(401).json({error:'admin login required'});
+    if(req.method!=='GET')return res.status(405).json({error:'method not allowed'});
+    const entries=ledger.entries(),deposits=entries.filter(e=>e.type==='deposit');
+    const sum=(rows,k)=>round2(rows.reduce((a,e)=>a+(e[k]||0),0));
+    const collected=sum(entries,'net'); // deposits net of commission, minus refunds
+    const reserved=round2(payouts.filter(p=>p.source!=='admin_withdrawal'&&
+      ops.RESERVED.includes(p.status)).reduce((a,p)=>a+(p.amount??p.net??0),0));
+    const terminal=ops.attempts.filter(a=>
+      ['succeeded','failed','cancelled','expired'].includes(a.status));
+    const succeeded=terminal.filter(a=>a.status==='succeeded').length;
+    const name=id=>M.byId(id)?.businessName||'';
+    const recent=[
+      ...entries.map(e=>({kind:e.type,reference:e.reference,merchantId:e.merchantId,
+        merchant:name(e.merchantId),gross:e.gross,fee:e.fee||0,net:e.net,
+        phone:e.phone||null,network:e.network||null,status:'succeeded',at:e.at})),
+      ...payouts.map(p=>({kind:'payout',reference:p.id,merchantId:p.merchantId,
+        merchant:p.business||name(p.merchantId),gross:p.amount??p.net,fee:p.fee||0,
+        net:-(p.net??p.amount??0),phone:p.phone||null,network:p.network||null,
+        status:p.status,at:p.requestedAt||p.createdAt})),
+    ].sort((x,y)=>new Date(y.at)-new Date(x.at)).slice(0,10);
+    return res.json({
+      volume30:sum(deposits.filter(e=>Date.now()-new Date(e.at)<30*864e5),'gross'),
+      balance:round2(collected-reserved),collected,reserved,
+      gross:sum(deposits,'gross'),commission:sum(deposits,'fee'),net:sum(deposits,'net'),
+      payments:deposits.length,
+      successRate:terminal.length?Math.round(succeeded/terminal.length*100):null,
+      succeeded,terminal:terminal.length,
+      pendingPayouts:payouts.filter(p=>['pending','pending_approval','queued']
+        .includes(p.status)).length,
+      platform:ops.platformBalance(),
+      transactions:entries.slice().reverse(),recent});}
+
   /* ---- refunds ---- */
   if(path==='/api/refunds/request'){
     if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});

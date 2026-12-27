@@ -582,6 +582,7 @@ test('AUTH MATRIX ops routes unauthenticated = 401',async()=>{
     ['GET','/api/gateways'],['GET','/api/refunds'],['POST','/api/refunds'],
     ['POST','/api/refunds/decision'],['GET','/api/stuck'],['POST','/api/stuck/recheck'],
     ['GET','/api/settlements'],['GET','/api/sweep-log'],['POST','/api/sweep/run'],
+    ['GET','/api/admin/stats'],
     ['GET','/api/withdraw'],['POST','/api/withdraw'],['GET','/api/admin/withdraw']];
   for(const [m,p] of cases){
     const r=await call(p,{method:m,body:m==='GET'?undefined:{}});
@@ -629,6 +630,28 @@ test('CREDIT: link payment unique ref, confirm poll credits merchant net once',a
     const bal2=(await call('/api/balances',{headers:H})).data;
     assert.equal(bal2.available,bal1.available);
   }finally{global.fetch=realFetch;secrets._reset();}
+});
+test('ADMIN STATS: credited payment counted in volume/balance/income/recent',async()=>{
+  const A={'x-admin-token':token};
+  const before=(await call('/api/admin/stats',{headers:A})).data;
+  const credit=ledger.creditDeposit({reference:'STATS-1',amount:1,phone:'0248774213',
+    network:'MTN',merchantId:appMid});
+  assert.ok(!credit.duplicate&&credit.net>0);
+  const st=(await call('/api/admin/stats',{headers:A})).data;
+  const r2=n=>Math.round(n*100)/100;
+  assert.equal(st.volume30,r2(before.volume30+1)); // gross
+  assert.equal(st.gross,r2(before.gross+1));
+  assert.equal(st.commission,r2(before.commission+credit.fee));
+  assert.equal(st.net,r2(before.net+credit.net));
+  assert.equal(st.balance,r2(before.balance+credit.net)); // merchant money held
+  assert.equal(st.payments,before.payments+1);
+  const row=st.recent.find(x=>x.reference==='STATS-1');
+  assert.ok(row&&row.kind==='deposit'&&row.gross===1&&row.net===credit.net&&row.merchant);
+  assert.ok(st.transactions.some(x=>x.reference==='STATS-1')); // income chart source
+  // duplicate credit changes nothing
+  ledger.creditDeposit({reference:'STATS-1',amount:1,merchantId:appMid});
+  const st2=(await call('/api/admin/stats',{headers:A})).data;
+  assert.equal(st2.volume30,st.volume30);assert.equal(st2.balance,st.balance);
 });
 test('PAY errors exact: provider code surfaced, embedded=checkout, GH₵5,000 cap',async()=>{
   // Above Ghana cap: refused locally, provider never called

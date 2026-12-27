@@ -70,7 +70,7 @@ export default function Overview(){
       <b>{money(t.net)}</b></div>))
      :<Empty text="No payments yet"/>}
     </section>
-    <IncomeChart/>
+    <IncomeChart entries={tx}/>
    </div>
    <div className="zoneSide">
     <section>
