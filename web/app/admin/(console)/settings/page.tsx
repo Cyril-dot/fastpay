@@ -14,6 +14,7 @@ export default function AdminSettings(){
  const [secretStatus,setSecretStatus]=useState<any>(null);
  const [keys,setKeys]=useState<any[]>([]);const [newKey,setNewKey]=useState('');
  const [copied,setCopied]=useState(false);const [gwPct,setGwPct]=useState('');
+ const [tab,setTab]=useState('gateways');
  const loadKeys=()=>api('/api/keys').then(r=>r.ok&&setKeys(r.data.keys||[]));
  useEffect(()=>{
   api('/api/settings').then(r=>r.ok?setS(r.data)
@@ -119,8 +120,16 @@ export default function AdminSettings(){
  return(<>
   <div className="pageHead"><h2>Settings</h2></div>
   {msg&&<div className={msg.ok?'toast ok':'toast err'} role="status">{msg.text}</div>}
+  <div className="seg setTabs" role="tablist" aria-label="Settings">
+   {[['gateways','Gateways'],['payout','Payout & commission'],
+    ['merchant','Merchant commission'],['keys','API keys']].map(([id,label])=>(
+    <button key={id} role="tab" aria-selected={tab===id}
+     className={tab===id?'on':''} onClick={()=>{setTab(id);setMsg(null);}}>
+     {label}</button>))}
+  </div>
 
-  <Card title="Active gateway">
+  {tab==='gateways'&&(<>
+  <Card title="One Wallet">
    <div className="toggleRow">
     <div><b>One Wallet</b>
      <small>{gw.enabled?'ON':'OFF'} · {secretStatus?.providerApiKey==='set'?'Key set':'No key'}</small></div>
@@ -129,7 +138,7 @@ export default function AdminSettings(){
       onChange={e=>saveGateway({enabled:e.target.checked})}/><i/></label>
    </div>
    <div className="setgrid" style={{marginTop:14}}>
-    <label>Gateway commission override (%)<input className="inp" type="number" step="0.1" min="0"
+    <label>Commission override (%)<input className="inp" type="number" step="0.1" min="0"
      value={gwPct} placeholder={gw.commissionPct===null||gw.commissionPct===undefined
       ?'Platform default':String(gw.commissionPct)}
      onChange={e=>setGwPct(e.target.value)}/></label>
@@ -137,26 +146,29 @@ export default function AdminSettings(){
    <div className="saveBar">
     <button className="btn ghost" disabled={busy==='gateway'}
      onClick={()=>saveGateway({commissionPct:gwPct===''?null:parseFloat(gwPct)})}>
-     Save gateway commission</button>
+     Save commission</button>
     <button className="btn" disabled={busy==='gwtest'} onClick={testGateway}>
-     {busy==='gwtest'?'Testing…':'Test connection'}</button>
+     {busy==='gwtest'?'Testing…':'Test'}</button>
    </div>
-  </Card>
-
-  <Card title="Gateway credentials & webhook secret">
-   <div className="setgrid">
-    {sec('providerApiKey','Provider API key')}
-    {sec('providerSecret','Provider API secret')}
-    {sec('providerBaseUrl','Provider base URL','text','https://www.onenwallet.com/v1')}
+   <div className="setgrid" style={{marginTop:14}}>
+    {sec('providerApiKey','Secret key')}
     {sec('webhookSecret','Webhook secret')}
-    {sec('merchantWebhookUrl','Merchant webhook URL','text','https://merchant.example.com/webhook')}
+   </div>
+   <div className="sysRows" style={{marginTop:14}}>
+    <div className="sysRow"><span>Base URL</span>
+     <code className="mono">https://www.onenwallet.com/v1</code></div>
+    <div className="sysRow"><span>Webhook URL</span>
+     <code className="mono">{typeof window!=='undefined'
+      ?window.location.origin+'/api/webhook':'/api/webhook'}</code></div>
    </div>
    <div className="saveBar">
     <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>
-     {busy==='secrets'?'Saving…':'Save keys'}</button>
+     {busy==='secrets'?'Saving…':'Save'}</button>
    </div>
   </Card>
+  </>)}
 
+  {tab==='payout'&&(
   <Card title="Payout & commission">
    <div className="setgrid">
     <label>Payout mode<select className="inp" value={s.payoutMode}
@@ -189,11 +201,12 @@ export default function AdminSettings(){
    </div>
    <div className="saveBar">
     <button className="btn" disabled={busy==='settings'} onClick={saveSettings}>
-     {busy==='settings'?'Saving…':'Save settings'}</button>
+     {busy==='settings'?'Saving…':'Save'}</button>
    </div>
-  </Card>
+  </Card>)}
 
-  <Card title="Commission per merchant">
+  {tab==='merchant'&&(
+  <Card title="Merchant commission">
    <div className="setgrid">
     <label>Merchant ID<input className="inp" value={merchant}
      onChange={e=>setMerchant(e.target.value)} placeholder="merchant-id"/></label>
@@ -209,7 +222,7 @@ export default function AdminSettings(){
    </div>
    <div className="saveBar">
     <button className="btn" disabled={busy==='merchant'} onClick={saveMerchant}>
-     {busy==='merchant'?'Saving…':'Save merchant commission'}</button>
+     {busy==='merchant'?'Saving…':'Save'}</button>
    </div>
    {overrides.length?(
     <table className="admTable" style={{marginTop:18}}><thead><tr>
@@ -229,21 +242,22 @@ export default function AdminSettings(){
        </span></td>
       </tr>))}
     </tbody></table>)
-   :<Empty text="No merchant overrides yet"/>}
-  </Card>
+   :<Empty text="No overrides"/>}
+  </Card>)}
 
-  <Card title="InstantPay API keys">
+  {tab==='keys'&&(
+  <Card title="API keys">
    <div className="devRow">
     <button className="btn" disabled={busy==='key-live'} onClick={()=>issue('live')}>
-     {busy==='key-live'?'Issuing…':'Issue ip_live key'}</button>
+     {busy==='key-live'?'Issuing…':'Issue live key'}</button>
     <button className="btn ghost" disabled={busy==='key-test'} onClick={()=>issue('test')}>
-     {busy==='key-test'?'Issuing…':'Issue ip_test key'}</button>
+     {busy==='key-test'?'Issuing…':'Issue test key'}</button>
    </div>
    {newKey&&(<div className="keyNew">
     <code>{newKey}</code>
     <button className="btn ghost" onClick={()=>{
      navigator.clipboard?.writeText(newKey);setCopied(true);}}>
-     {copied?'Copied':'Copy key'}</button>
+     {copied?'Copied':'Copy'}</button>
    </div>)}
    {keys.length?(
     <table className="admTable" style={{marginTop:18}}><thead><tr>
@@ -266,7 +280,7 @@ export default function AdminSettings(){
       </tr>))}
     </tbody></table>)
    :<div style={{marginTop:16}}>
-     <Empty text="No API keys issued yet"/></div>}
-  </Card>
+     <Empty text="No keys"/></div>}
+  </Card>)}
  </>);
 }

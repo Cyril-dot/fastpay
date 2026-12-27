@@ -947,3 +947,11 @@ a{color:var(--info)}
  .admTable td.cellMain{justify-content:flex-start;text-align:left;padding-top:12px}
  .admTable td.cellMain:before{display:none}
 }
+
+/* v31 admin settings tabs: single-row scroll, clean */
+.setTabs{display:flex;width:fit-content;max-width:100%;margin:0 0 18px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.setTabs::-webkit-scrollbar{display:none}
+.setTabs button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:760px){.setTabs{width:100%}.setTabs button{flex:1 0 auto;padding:8px 14px}}
+.sysRow{gap:12px}.sysRow code{overflow-wrap:anywhere;text-align:right;font-size:.8rem;min-width:0}
+@media(max-width:760px){.sysRow{flex-direction:column;align-items:flex-start;gap:2px}.sysRow code{text-align:left}}
