@@ -1048,3 +1048,32 @@ a{color:var(--info)}
 .webhookUrlRow code{flex:1 1 220px;overflow-wrap:anywhere;word-break:break-all;text-align:left}
 .webhookUrlRow button{flex:0 0 auto}
 @media(max-width:760px){.webhookUrlRow{flex-direction:row;align-items:center}}
+
+/* v43 payment links: clean rows, full URL, compact ghost actions */
+.linkList{display:flex;flex-direction:column}
+.linkRow{padding:16px 0;border-bottom:1px solid #eef0f3;min-width:0}
+.linkRow:first-child{padding-top:2px}
+.linkRow:last-child{border-bottom:0;padding-bottom:2px}
+.linkTop{display:flex;align-items:center;gap:10px;min-width:0}
+.linkAmount{font-size:1.05rem;font-weight:800;white-space:nowrap;
+ font-variant-numeric:tabular-nums}
+.linkDesc{flex:1;min-width:0;color:#475467;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.linkTop .statusPill{flex:none}
+.linkMeta{display:flex;gap:8px;align-items:center;margin-top:3px;
+ color:#98a2b3;font-size:.8rem;text-transform:capitalize}
+.linkMeta code{font-size:.8rem;letter-spacing:.01em}
+.linkUrl{margin-top:10px;background:#f9fafb;border:1px solid #eef0f3;
+ border-radius:10px;padding:10px 12px;min-width:0}
+.linkUrl code{display:block;font-size:.82rem;color:#344054;line-height:1.5;
+ overflow-wrap:anywhere;word-break:break-all}
+.linkActions{display:flex;gap:8px;margin-top:10px}
+.linkActions .btn{min-height:38px;padding:.45rem 1.1rem;font-size:.88rem}
+.linkActions .linkDelete{background:transparent;color:#b42318;
+ border:1px solid #fecdca;box-shadow:none}
+.linkActions .linkDelete:hover{background:#fef3f2;border-color:#fda29b}
+@media(max-width:560px){
+ .linkRow{padding:14px 0}
+ .linkActions .btn{flex:1;padding:.45rem .5rem}
+ .linkUrl code{font-size:.78rem}
+}

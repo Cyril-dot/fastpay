@@ -2,20 +2,28 @@
 import {useEffect,useState} from 'react';
 import {Card,Empty} from '@/components/ui';
 import {api} from '@/lib/api';
-type Link={amount:number;desc:string;ref:string;url:string;createdAt:string};
+type Link={amount:number;desc:string;ref:string;url:string;status?:string;
+ live?:boolean;createdAt:string};
 export default function Links(){
  const [amount,setAmount]=useState('');const [desc,setDesc]=useState('');
  const [links,setLinks]=useState<Link[]>([]);const [copied,setCopied]=useState('');
  const [msg,setMsg]=useState('');
+ const [origin,setOrigin]=useState('https://fastpay-pi.vercel.app');
  const load=()=>api('/api/payment-links').then(r=>r.ok&&setLinks(r.data.links||[]));
- useEffect(()=>{load();},[]);
+ useEffect(()=>{setOrigin(window.location.origin);load();},[]);
+ const full=(url:string)=>url.startsWith('http')?url:origin+url;
  async function create(){
   const r=await api('/api/payment-links',{method:'POST',
    body:JSON.stringify({amount:+amount,desc})});
-  if(r.ok){setMsg('Payment link created — share it, customer pays by MoMo prompt.');
+  if(r.ok){setMsg('Payment link created');
    setAmount('');setDesc('');load();}
   else setMsg(r.data.error||'Could not create link');}
- function copy(url:string){navigator.clipboard?.writeText(location.origin+url);setCopied(url);}
+ async function copy(url:string){
+  const text=full(url);
+  try{await navigator.clipboard.writeText(text);}
+  catch{const t=document.createElement('textarea');t.value=text;
+   document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}
+  setCopied(url);setTimeout(()=>setCopied(''),2000);}
  async function remove(ref:string){
   await api('/api/payment-links',{method:'DELETE',body:JSON.stringify({ref})});load();}
  return(<>
@@ -31,19 +39,29 @@ export default function Links(){
    <div className="saveBar"><button className="btn" onClick={create}>Create link</button></div>
   </Card>
   <Card title="Your links">
-   {links.length?links.map(l=>(
-    <div key={l.ref} style={{padding:'14px 0',borderBottom:'1px solid #eaecf0'}}>
-     <b>GH₵ {Number(l.amount).toFixed(2)}</b>
-     <span className="muted"> · {l.desc||'Payment'} · {l.ref}</span>
-     <p className="muted" style={{wordBreak:'break-all',margin:'6px 0'}}>{l.url}</p>
-     <div className="devRow">
-      <button className="btn ghost btnSm" onClick={()=>copy(l.url)}>
-       {copied===l.url?'Copied':'Copy link'}</button>
-      <a className="btn ghost btnSm" href={l.url} target="_blank" rel="noreferrer">Open</a>
-      <button className="btn danger btnSm" onClick={()=>remove(l.ref)}>Delete</button>
+   {links.length?<div className="linkList">{links.map(l=>(
+    <div key={l.ref} className="linkRow">
+     <div className="linkTop">
+      <strong className="linkAmount">GH₵ {Number(l.amount).toFixed(2)}</strong>
+      <span className="linkDesc">{l.desc||'Payment'}</span>
+      <span className={`statusPill ${l.live?'pillOk':'pillWarn'}`}>
+       {l.live?'Live':'Test'}</span>
      </div>
-    </div>))
-   :<Empty text="No payment links yet"/>}
+     <div className="linkMeta">
+      <code>{l.ref}</code>
+      <span>{l.status||'active'}</span>
+     </div>
+     <div className="linkUrl"><code>{full(l.url)}</code></div>
+     <div className="linkActions">
+      <button className="btn ghost btnSm" onClick={()=>copy(l.url)}>
+       {copied===l.url?'Copied':'Copy'}</button>
+      <a className="btn ghost btnSm" href={full(l.url)}
+       target="_blank" rel="noreferrer">Open</a>
+      <button className="btn ghost btnSm linkDelete"
+       onClick={()=>remove(l.ref)}>Delete</button>
+     </div>
+    </div>))}
+   </div>:<Empty text="No payment links yet"/>}
   </Card>
  </>);
 }
