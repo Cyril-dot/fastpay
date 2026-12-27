@@ -82,3 +82,15 @@ Frontend points at the Railway domain for /api/* once live.
 - Passwords scrypt-hashed; Ghana Card stored masked+hashed only; API keys SHA-256 hashed.
 - Store is in-memory (DB-shaped rows with merchantId) until DATABASE_URL wiring —
   accounts/data reset on backend restart. Frontend BACKEND_URL must point at this service.
+
+## Persistence + password reset
+- Set `DATABASE_URL` (pooled, runtime) + `DIRECT_DATABASE_URL` (direct, DDL/migrations) on Render — tables auto-create on startup, no manual SQL: auto-creates `merchants`,
+  `settings`, `api_keys`, `payment_links` tables and persists accounts,
+  settings/secrets, keys, links/invoices/customers/team/notifications and
+  ledger across restarts (2s write-through). Without it: in-memory fallback
+  with loud warning — accounts are LOST on restart/redeploy.
+- `POST /api/auth/forgot` (no enumeration, rate-limited) creates a hashed,
+  1-hour, single-use reset token; no email service yet, so the reset link is
+  delivered via admin notification. `POST /api/auth/reset` consumes it.
+- Login errors distinguish no-account vs wrong-password; email is
+  trim/lowercase-normalised at signup and login.

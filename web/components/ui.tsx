@@ -3,7 +3,7 @@ import {mtnLogo,telecelLogo,airteltigoLogo} from './logos';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useEffect,useState} from 'react';
-import {api} from '@/lib/api';
+import {api,clearToken} from '@/lib/api';
 export const Logo=()=>(<Link href="/" className="brand"><img src="/logo.svg" alt=""/><span>Instant<em>Pay</em></span></Link>);
 export const Card=({title,children}:{title?:string;children:React.ReactNode})=>(
  <section className="card">{title&&<h3>{title}</h3>}{children}</section>);
@@ -70,7 +70,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const bottom=bottomHrefs.map(h=>links.find(([href])=>href===h)).filter(Boolean) as [string,string][];
  const rest=links.filter(([href])=>!bottomHrefs.includes(href));
  const signoutHref=admin?'/admin/login':'/login';
- const signOut=()=>{sessionStorage.removeItem('fp_admin_token');sessionStorage.removeItem('ip_merchant_token');};
+ const signOut=()=>{clearToken('fp_admin_token');clearToken('ip_merchant_token');};
  return(<div className="shell">
   <aside className="side"><div className="sideTop"><Logo/></div>
    {admin&&<div className="badge">ADMIN CONSOLE</div>}

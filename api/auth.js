@@ -23,14 +23,33 @@ module.exports=(req,res)=>{
     if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
     const key=(req.ip||'unknown')+'|'+String(b.email||'').toLowerCase();
     if(M.locked(key))return res.status(429).json({error:'too many attempts — try again in 15 minutes'});
-    const m=M.byEmail(b.email);
+    const m=M.byEmail(String(b.email||'').trim().toLowerCase());
     // timing-safe: always run scrypt, same error either way
     const ok=m?M.checkPw(b.password||'',m.passwordHash)
               :M.checkPw(b.password||'',M.hashPw('dummy-password'));
-    if(!m||!ok){M.fail(key);return res.status(401).json({error:'email or password is incorrect'});}
+    if(!m||!ok){M.fail(key);return res.status(401).json({error:!m?'no account for that email — check the email or create an account':'password is incorrect for that account'});}
     if(m.status==='closed')return res.status(403).json({error:'account closed — contact InstantPay support'});
     M.attempts.delete(key);
     return res.json({merchant:M.pub(m),...M.issueToken(m)});
+  }
+  if(path==='/api/auth/forgot'){
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    const m=M.byEmail(String(b.email||'').trim().toLowerCase());
+    if(m&&m.status!=='closed'){const t=M.createReset(m);
+      // No email service wired yet: token is generated + hashed, admin notified
+      // to deliver the reset link. Token never returned in this response.
+      notify(m.id,'Password reset requested',m.businessName+' ('+m.email+') requested a password reset. Deliver: /reset-password?token='+t,'admin');}
+    return res.json({ok:true,message:'If an account exists for that email, reset instructions have been sent.'});
+  }
+  if(path==='/api/auth/reset'){
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    if(typeof b.password!=='string'||b.password.length<8)
+      return res.status(400).json({error:'password must be at least 8 characters'});
+    const m=M.consumeReset(b.token);
+    if(!m)return res.status(400).json({error:'reset link is invalid or expired — request a new one'});
+    m.passwordHash=M.hashPw(b.password);
+    notify(m.id,'Password reset','Your InstantPay password was reset. Sign in with the new password.');
+    return res.json({ok:true});
   }
   const m=M.fromReq(req);
   if(!m)return res.status(401).json({error:'merchant login required'});

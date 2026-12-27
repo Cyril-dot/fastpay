@@ -261,3 +261,60 @@ test('AUTH MATRIX merchant routes unauthenticated = 401',async()=>{
     const r=await call(p,{method:m,body:m==='GET'?undefined:{}});
     assert.equal(r.status,401,m+' '+p+' got '+r.status);}
 });
+
+test('merchant settings persist + login errors distinguished + reset flow',async()=>{
+  const email='Settings@Test.gh';
+  const su=await call('/api/auth/signup',{method:'POST',
+    body:{businessName:'Settings Biz',email,phone:'0539586356',password:'password123'}});
+  assert.equal(su.status,201);
+  const mt=su.data.token,H={'x-merchant-token':mt};
+  const me=await call('/api/auth/me',{headers:H});
+  assert.equal(me.data.merchant.email,'settings@test.gh');
+  assert.equal(me.data.merchant.businessName,'Settings Biz');
+  const save=await call('/api/auth/profile',{method:'PUT',headers:H,body:{
+    businessName:'Settings Biz 2',phone:'0244123456',network:'Telecel',
+    payoutPhone:'0244123456',payoutName:'Settings Biz',
+    notifications:{email:true,sms:true,payout:false}}});
+  assert.equal(save.status,200);
+  assert.equal(save.data.merchant.businessName,'Settings Biz 2');
+  const me2=await call('/api/auth/me',{headers:H});
+  assert.equal(me2.data.merchant.payoutPhone,'0244123456');
+  assert.equal(me2.data.merchant.network,'Telecel');
+  assert.equal(me2.data.merchant.notifications.sms,true);
+  // login: case/space-insensitive email, distinct errors
+  const okLogin=await call('/api/auth/login',{method:'POST',
+    body:{email:'  SETTINGS@test.gh ',password:'password123'}});
+  assert.equal(okLogin.status,200);
+  const wrong=await call('/api/auth/login',{method:'POST',
+    body:{email:'settings@test.gh',password:'wrong-password'}});
+  assert.equal(wrong.status,401);assert.match(wrong.data.error,/password is incorrect/);
+  const none=await call('/api/auth/login',{method:'POST',
+    body:{email:'nobody@test.gh',password:'password123'}});
+  assert.equal(none.status,401);assert.match(none.data.error,/no account/);
+  // forgot: no enumeration, token hashed + single-use + expiry shape
+  const fg=await call('/api/auth/forgot',{method:'POST',body:{email:'settings@test.gh'}});
+  assert.equal(fg.status,200);assert.equal(fg.data.token,undefined);
+  const fg2=await call('/api/auth/forgot',{method:'POST',body:{email:'nobody@test.gh'}});
+  assert.equal(fg2.status,200);assert.equal(fg2.data.message,fg.data.message);
+  const M=require('../lib/merchants');
+  const raw=M.createReset(M.byEmail('settings@test.gh'));
+  assert.ok(![...M._resets.keys()].includes(raw)); // hashed at rest
+  const rs=await call('/api/auth/reset',{method:'POST',body:{token:raw,password:'new-password-456'}});
+  assert.equal(rs.status,200);
+  const reuse=await call('/api/auth/reset',{method:'POST',body:{token:raw,password:'another-pass-789'}});
+  assert.equal(reuse.status,400); // single-use
+  const relogin=await call('/api/auth/login',{method:'POST',
+    body:{email:'settings@test.gh',password:'new-password-456'}});
+  assert.equal(relogin.status,200);
+});
+test('db snapshot/restore round-trip survives restart shape',async()=>{
+  const db=require('../lib/db');
+  const snap=JSON.parse(JSON.stringify(db.snapshot()));
+  assert.ok(snap.merchants.some(m=>m.email==='settings@test.gh'));
+  assert.ok(snap.settings.settings);assert.ok(Array.isArray(snap.api_keys));
+  assert.ok(snap.payment_links);
+  db.restore(snap); // simulate boot load
+  const relogin=await call('/api/auth/login',{method:'POST',
+    body:{email:'settings@test.gh',password:'new-password-456'}});
+  assert.equal(relogin.status,200);
+});

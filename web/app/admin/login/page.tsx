@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {AuthShell,PasswordField} from '@/components/auth';
-import {api} from '@/lib/api';
+import {api,setToken} from '@/lib/api';
 export default function AdminLogin(){
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');
  const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
@@ -13,7 +13,7 @@ export default function AdminLogin(){
   const r=await api('/api/admin/login',{method:'POST',
    body:JSON.stringify({email,password})});
   setBusy(false);
-  if(r.ok&&r.data.token){sessionStorage.setItem('fp_admin_token',r.data.token);
+  if(r.ok&&r.data.token){setToken('fp_admin_token',r.data.token,true);
    location.href='/admin';}
   else setMsg(r.data.error||'Email or password is incorrect');
  }
@@ -28,9 +28,7 @@ export default function AdminLogin(){
     onChange={e=>setEmail(e.target.value)}/></label>
    <PasswordField value={password} onChange={setPassword}/>
    <div className="authRow"><span/>
-    <button type="button" className="authLink" onClick={e=>{e.preventDefault();
-     setMsg('Admin password is set on the backend — change ADMIN_PASSWORD on Render.');}}>
-     Forgot password?</button>
+    <Link href="/forgot-password" className="authLink">Forgot password?</Link>
    </div>
    <button className="btn authBtn" disabled={busy}>
     {busy?'Signing in…':'Sign in to admin console'}</button>

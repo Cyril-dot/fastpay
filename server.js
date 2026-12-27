@@ -3,6 +3,7 @@ const http=require('http');
 const {ingress}=require('./lib/ingress');
 const {env,envReport}=require('./lib/env');
 const auth=require('./lib/auth');
+const db=require('./lib/db');db.init();
 const routes={
   '/api/settings':require('./api/settings'),
   '/api/payments':require('./api/payments'),
@@ -15,6 +16,7 @@ const routes={
   '/api/auth/signup':require('./api/auth'),'/api/auth/login':require('./api/auth'),
   '/api/auth/me':require('./api/auth'),'/api/auth/profile':require('./api/auth'),
   '/api/auth/password':require('./api/auth'),'/api/auth/close':require('./api/auth'),
+  '/api/auth/forgot':require('./api/auth'),'/api/auth/reset':require('./api/auth'),
   '/api/payment-links':require('./api/merchant'),'/api/invoices':require('./api/merchant'),
   '/api/customers':require('./api/merchant'),'/api/team':require('./api/merchant'),
   '/api/verification':require('./api/merchant'),'/api/transactions':require('./api/merchant'),
@@ -22,7 +24,7 @@ const routes={
   '/api/search':require('./api/merchant'),'/api/webhooks/test':require('./api/merchant'),
   '/api/merchants':require('./api/merchants'),'/api/payouts/decision':require('./api/payouts'),
 };
-const server=http.createServer((req,res)=>{
+const server=http.createServer(async(req,res)=>{await db.init();
   res.json=o=>{if(!res.headersSent)res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
   res.status=c=>{res.statusCode=c;return res;};
   ingress(req,res,()=>{

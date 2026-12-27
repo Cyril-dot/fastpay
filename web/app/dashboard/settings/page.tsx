@@ -7,21 +7,25 @@ export default function Settings(){
  const [f,setF]=useState({businessName:'',email:'',phone:'',network:'MTN',payoutPhone:'',
   payoutName:'',notifyEmail:true,notifySms:false,notifyPayout:true});
  const [pw,setPw]=useState({currentPassword:'',newPassword:''});
- const [closePw,setClosePw]=useState('');const [loading,setLoading]=useState(true);
+ const [closePw,setClosePw]=useState('');const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
+ const apply=(m:any)=>{const n=m.notifications||{};
+  setF({businessName:m.businessName||'',email:m.email||'',phone:m.phone||'',
+   network:m.network||'MTN',payoutPhone:m.payoutPhone||m.phone||'',
+   payoutName:m.payoutName||m.businessName||'',
+   notifyEmail:n.email!==false,notifySms:!!n.sms,notifyPayout:n.payout!==false});};
  async function load(){setLoading(true);
   const r=await api('/api/auth/me');setLoading(false);
-  if(r.ok&&r.data.merchant){const m=r.data.merchant;const n=m.notifications||{};
-   setF({businessName:m.businessName||'',email:m.email||'',phone:m.phone||'',
-    network:m.network||'MTN',payoutPhone:m.payoutPhone||m.phone||'',
-    payoutName:m.payoutName||m.businessName||'',
-    notifyEmail:n.email!==false,notifySms:!!n.sms,notifyPayout:n.payout!==false});
-   setErr(false);setMsg('');}
-  else{setErr(true);setMsg('Could not load your account — check connection and retry.');}}
+  if(r.ok&&r.data.merchant){apply(r.data.merchant);setErr(false);setMsg('');}
+  else{setErr(true);setMsg(r.data.error||'Could not load your account — check connection and retry.');}}
  useEffect(()=>{load();},[]);
- const set=(k:string)=>(e:any)=>setF({...f,[k]:e.target.type==='checkbox'?e.target.checked:e.target.value});
- async function save(){const r=await api('/api/auth/profile',{method:'PUT',body:JSON.stringify({
-   businessName:f.businessName,phone:f.phone,network:f.network,payoutPhone:f.payoutPhone,
-   payoutName:f.payoutName,notifications:{email:f.notifyEmail,sms:f.notifySms,payout:f.notifyPayout}})});
+ const set=(k:string)=>(e:any)=>{const v=e.target.type==='checkbox'?e.target.checked:e.target.value;setF(prev=>({...prev,[k]:v}));};
+ async function save(){if(loading||saving)return;setSaving(true);setMsg('');
+  const r=await api('/api/auth/profile',{method:'PUT',body:JSON.stringify({
+   businessName:f.businessName.trim(),phone:f.phone.trim(),network:f.network,
+   payoutPhone:f.payoutPhone.trim(),payoutName:f.payoutName.trim(),
+   notifications:{email:f.notifyEmail,sms:f.notifySms,payout:f.notifyPayout}})});
+  setSaving(false);
+  if(r.ok&&r.data.merchant)apply(r.data.merchant); // resync from server truth
   setErr(!r.ok);setMsg(r.ok?'Saved to your InstantPay account.':(r.data.error||'Save failed'));}
  async function changePw(){const r=await api('/api/auth/password',{method:'POST',body:JSON.stringify(pw)});
   setErr(!r.ok);setMsg(r.ok?'Password changed.':(r.data.error||'Could not change password'));
@@ -39,7 +43,7 @@ export default function Settings(){
     <label>Business email<input className="inp" type="email" value={f.email} disabled/></label>
     <label>Business phone<input className="inp" value={f.phone} onChange={set('phone')} placeholder="0244123456"/></label>
    </div>
-   <button className="btn" style={{marginTop:16}} onClick={save}>Save profile</button>
+   <button className="btn" style={{marginTop:16}} onClick={save} disabled={loading||saving}>{saving?'Saving…':'Save profile'}</button>
   </Card>
   <Card title="Payout MoMo account">
    <p className="muted">Withdrawals land here. Check the number carefully — payouts
@@ -50,13 +54,13 @@ export default function Settings(){
     <label>MoMo number<input className="inp" value={f.payoutPhone} onChange={set('payoutPhone')} placeholder="0244123456"/></label>
     <label>Account name<input className="inp" value={f.payoutName} onChange={set('payoutName')} placeholder="Name on the MoMo account"/></label>
    </div>
-   <button className="btn" style={{marginTop:16}} onClick={save}>Save payout account</button>
+   <button className="btn" style={{marginTop:16}} onClick={save} disabled={loading||saving}>{saving?'Saving…':'Save payout account'}</button>
   </Card>
   <Card title="Notifications">
    <label className="checkRow"><input type="checkbox" checked={f.notifyEmail} onChange={set('notifyEmail')}/> Email me on every successful payment</label>
    <label className="checkRow"><input type="checkbox" checked={f.notifySms} onChange={set('notifySms')}/> SMS me on every successful payment</label>
    <label className="checkRow"><input type="checkbox" checked={f.notifyPayout} onChange={set('notifyPayout')}/> Notify me when a payout lands or fails</label>
-   <button className="btn" style={{marginTop:16}} onClick={save}>Save notifications</button>
+   <button className="btn" style={{marginTop:16}} onClick={save} disabled={loading||saving}>{saving?'Saving…':'Save notifications'}</button>
   </Card>
   <Card title="Security">
    <div className="setgrid">
