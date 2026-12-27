@@ -50,11 +50,13 @@ module.exports=async(req,res)=>{
     }else{amount=(event.data.merchant_amount??event.data.amount)/100;reference=event.data.reference;}
     if(!reference||!Number.isFinite(amount)||amount<=0)
       return res.status(400).json({error:'invalid event amount/reference'});
-    const merchantId=D.paymentOwners.get(reference)||null;
+    const attempt=ops.attempts.find(a=>a.reference===reference||a.intentId===event.data.intent_id);
+    const merchantId=D.ownerOf(reference)||attempt?.merchantId||null;
     credit=ledger.creditDeposit({reference,amount,merchantId,
-      phone:event.data.phone,network:event.data.network});
+      phone:event.data.phone||attempt?.phone,network:event.data.network||attempt?.network});
+    try{require('../lib/db').persist().catch(()=>{});}catch{}
     ops.markAttempt({reference},'succeeded');
-    const inv=D.invoices.find(i=>i.ref===reference);
+    const inv=D.invoices.find(i=>i.ref===reference||reference.startsWith(i.ref+'-'));
     if(inv)inv.status='paid';
     if(merchantId&&credit&&!credit.duplicate)
       D.notify(merchantId,'Payment received','GH₵ '+credit.net+' net · '+reference);

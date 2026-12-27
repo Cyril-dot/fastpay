@@ -578,3 +578,44 @@ test('AUTH MATRIX ops routes unauthenticated = 401',async()=>{
   // public refund request validates, leaks nothing
   assert.equal((await call('/api/refunds/request',{method:'POST',body:{}})).status,400);
 });
+test('CREDIT: link payment unique ref, confirm poll credits merchant net once',async()=>{
+  const H={'x-merchant-token':appMt};
+  const link=await call('/api/payment-links',{method:'POST',headers:H,body:{amount:1,desc:'testpament'}});
+  assert.equal(link.status,201);const linkRef=link.data.link.ref;
+  const bal0=(await call('/api/balances',{headers:H})).data;
+  secrets.set({providerApiKey:'ok_live_'+'c'.repeat(24)});
+  const realFetch=global.fetch;let createdRef=null;
+  global.fetch=(url,o)=>{
+    if(!String(url).includes('onenwallet.com'))return realFetch(url,o);
+    if(o&&o.method==='POST'){const body=JSON.parse(o.body);createdRef=body.reference;
+      return Promise.resolve({ok:true,status:201,json:async()=>({id:'pi_credit1',
+        status:'requires_action',reference:body.reference,amount:102,merchant_amount:100,
+        fee_charged_to_customer:2,next_action:{type:'await_prompt'}})});}
+    return Promise.resolve({ok:true,status:200,json:async()=>({id:'pi_credit1',
+      status:'succeeded',reference:createdRef,amount:102,merchant_amount:100,
+      fee_charged_to_customer:2})});}; // no phone/network: provider shape
+  try{
+    const pay=await call('/api/payments',{method:'POST',
+      body:{amount:1,phone:'0248774213',network:'MTN',reference:linkRef}});
+    assert.equal(pay.status,200,JSON.stringify(pay.data));
+    assert.notEqual(pay.data.reference,linkRef); // reusable link, unique attempt
+    assert.ok(pay.data.reference.startsWith(linkRef+'-'));
+    assert.equal(createdRef,pay.data.reference);
+    const q='/api/payments?intentId='+pay.data.intentId+'&intentToken='+pay.data.intentToken;
+    const conf=await call(q);
+    assert.equal(conf.data.status,'succeeded');
+    assert.ok(conf.data.credit.net>0&&conf.data.credit.net<1); // net of commission
+    const bal1=(await call('/api/balances',{headers:H})).data;
+    assert.equal(bal1.available,Math.round((bal0.available+conf.data.credit.net)*100)/100);
+    assert.equal(bal1.byNetwork.find(n=>n.network==='MTN').total,
+      Math.round((bal0.byNetwork.find(n=>n.network==='MTN').total+conf.data.credit.net)*100)/100);
+    const tx=await call('/api/transactions',{headers:H});
+    const entry=tx.data.transactions.find(t=>t.reference===pay.data.reference);
+    assert.ok(entry&&entry.merchantId===appMid&&entry.net===conf.data.credit.net);
+    // duplicate confirm poll: no double credit
+    const conf2=await call(q);
+    assert.equal(conf2.data.credit.duplicate,true);
+    const bal2=(await call('/api/balances',{headers:H})).data;
+    assert.equal(bal2.available,bal1.available);
+  }finally{global.fetch=realFetch;secrets._reset();}
+});
