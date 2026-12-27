@@ -104,9 +104,14 @@ module.exports=async(req,res)=>{
   if(path==='/api/balances'&&req.method==='GET'){
     const entries=own(ledger.entries(),s),pays=own(payouts,s);
     const collected=round2(entries.reduce((a,e)=>a+e.net,0));
-    const paidOut=round2(pays.filter(p=>['processing','paid','queued'].includes(p.status))
-      .reduce((a,p)=>a+p.net,0));
-    return res.json({available:round2(collected-paidOut),collected,paidOut,
+    const reserved=round2(pays.filter(p=>p.source!=='admin_withdrawal'&&
+      ['pending','pending_approval','queued','approved','processing','paid'].includes(p.status))
+      .reduce((a,p)=>a+(p.amount??p.net??0),0));
+    const paidOut=round2(pays.filter(p=>['processing','paid'].includes(p.status))
+      .reduce((a,p)=>a+(p.amount??p.net??0),0));
+    const pendingPayouts=round2(pays.filter(p=>['pending','pending_approval','queued'].includes(p.status))
+      .reduce((a,p)=>a+(p.amount??p.net??0),0));
+    return res.json({available:round2(collected-reserved),collected,paidOut,pendingPayouts,
       volume30:round2(entries.filter(e=>e.type==='deposit'&&Date.now()-new Date(e.at)<30*864e5)
         .reduce((a,e)=>a+e.gross,0)),count:entries.length,
       byNetwork:['MTN','TELECEL','AIRTELTIGO'].map(n=>({network:n,

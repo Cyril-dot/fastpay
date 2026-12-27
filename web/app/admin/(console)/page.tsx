@@ -15,7 +15,7 @@ export default function AdminHome(){
   api('/api/payouts').then(r=>r.ok&&Array.isArray(r.data)&&setPayouts(r.data));
  },[]);
  const pending=payouts.filter(p=>
-  ['pending_approval','queued','processing'].includes(p.status));
+  ['pending','pending_approval','queued'].includes(p.status));
  const merchants=s?.merchantCommissions
   ?Object.keys(s.merchantCommissions).length:0;
  const stats:[string,string,string][]=[

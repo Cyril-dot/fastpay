@@ -43,8 +43,8 @@ Per-merchant overrides live in `merchant_settings` (same fields, nullable — nu
 - GET  /api/settings            platform settings (payout mode, commissions)
 - PUT  /api/settings            admin only, header x-admin-token
 - POST /api/payments            {amount, phone, network} -> MoMo prompt, fee + net
-- POST /api/payouts             {amount, phone, network, speed} -> respects admin
-                                payout mode, instant toggle, min payout, auto-approve
+- POST /api/payouts             {amount, phone, network, name} MANUAL: deducts
+                                balance immediately, status pending, no gateway dispatch
 - GET  /api/payouts             payout list
 - POST /api/webhook             One Wallet callback, Ed25519-signed (no webhook secret)
 
@@ -72,6 +72,8 @@ https://fastpay-ohhb.onrender.com/api/webhook — Ed25519, no secret. Vercel fro
   /api/verification, /api/transactions, /api/balances, /api/notifications,
   /api/search?q=, /api/webhooks/test, own /api/keys (create/list/revoke), own /api/payouts
 - Admin: GET /api/merchants, POST /api/payouts/decision {id,action:approve|reject}
+  approve=confirm paid manually (paid, no dispatch, idempotent);
+  reject=rejected + deduction refunded to merchant balance (idempotent)
 - Passwords scrypt-hashed; Ghana Card stored masked+hashed only; API keys SHA-256 hashed.
 - Persistence: see below. Frontend BACKEND_URL must point at this service.
 

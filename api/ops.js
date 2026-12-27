@@ -129,7 +129,7 @@ module.exports=async(req,res)=>{
     if(req.method!=='GET')return res.status(405).json({error:'method not allowed'});
     const sent=ops.sweeps.filter(s=>s.status==='sent');
     return res.json({sweeps:ops.sweeps,totals:{runs:ops.sweeps.length,
-      sentRuns:sent.length,totalSwept:round2(sent.reduce((a,s)=>a+s.total,0))}});}
+      sentRuns:sent.length,totalSwept:round2(ops.sweeps.reduce((a,s)=>a+s.total,0))}});}
   if(path==='/api/sweep/run'){
     if(!admin)return res.status(401).json({error:'admin login required'});
     if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
@@ -142,25 +142,27 @@ module.exports=async(req,res)=>{
         reason:'merchant not approved yet'});continue;}
       if(!m.payoutPhone){rows.push({merchantId:m.id,amount,status:'skipped',
         reason:'no saved payout MoMo number'});continue;}
+      const now=new Date().toISOString();
       const p={id:'PO-'+Date.now()+'-'+rows.length,merchantId:m.id,amount,fee:0,
-        net:amount,phone:m.payoutPhone,network:m.network||'MTN',speed:'standard',
-        source:'sweep',status:(s.payoutMode==='manual'||amount>s.autoApproveLimit)
-          ?'pending_approval':'queued',createdAt:new Date().toISOString()};
+        net:amount,phone:m.payoutPhone,network:m.network||'MTN',
+        name:m.payoutName||'',payoutName:m.payoutName||'',
+        business:m.businessName||'',email:m.email||'',speed:'standard',
+        source:'sweep',manual:true,status:'pending',
+        requestedAt:now,createdAt:now};
       payouts.unshift(p);
-      let note=null;
-      if(p.status==='queued'){const d=await dispatchPayout(p);
-        if(!d.ok)note=d.detail;} // stays queued, sweep retries later
+      let note=null; // manual only: admin confirms paid in Payouts, no gateway dispatch
       total=round2(total+amount);
       rows.push({merchantId:m.id,amount,payoutId:p.id,status:p.status,...(note?{note}:{})});
       notify(m.id,'Settlement sweep','GH₵ '+amount+' · '+p.status);}
-    // retry dispatch of queued payouts (incl. parked admin withdrawals)
+    // merchant/sweep payouts are manual (admin confirms paid) — never
+    // gateway-dispatched. Only parked admin withdrawals retry here.
     let dispatched=0;
-    for(const p of payouts.filter(x=>x.status==='queued'||(x.source==='admin_withdrawal'&&x.status==='approved'))){
+    for(const p of payouts.filter(x=>x.source==='admin_withdrawal'&&x.status==='approved')){
       if(rows.some(r=>r.payoutId===p.id))continue;
       const d=await dispatchPayout(p);if(d.ok)dispatched++;}
     const run={id:ops.id('swp_'),at:new Date().toISOString(),schedule:s.settlement,
       merchants:rows,total,dispatched,
-      status:rows.some(r=>['queued','processing'].includes(r.status))?'sent':'completed'};
+      status:rows.some(r=>r.status==='pending')?'pending':rows.some(r=>['queued','processing'].includes(r.status))?'sent':'completed'};
     ops.sweeps.unshift(run);
     return res.json({sweep:run});}
 

@@ -1109,3 +1109,17 @@ a{color:var(--info)}
  .payState h2{font-size:1.2rem}
  .payRows>div{padding:10px 0}
 }
+
+/* v45 manual payouts: full-width cards, column-wise details */
+.payList{display:flex;flex-direction:column;gap:14px;width:100%}
+.payCard{width:100%;box-sizing:border-box}
+.payCard .appMeta{margin:14px 0 0;border-bottom:0;padding-bottom:2px}
+.payActions{margin-top:14px}
+.payActions .appBtn{flex:1}
+.payBalance{display:flex;justify-content:space-between;align-items:center;gap:16px;
+ padding:12px 14px;margin-bottom:14px;background:#f9fafb;border:1px solid #eef0f3;border-radius:12px}
+.payBalance span{color:#667085;font-size:.88rem}
+.payBalance b{font-size:1.05rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:400px){.payCard .appTop .statusPill{margin-left:0}}
+.payActions .btn.danger{background:#fff;color:#b42318;border:1px solid #fecdca;box-shadow:none}
+.payActions .btn.danger:hover{background:#fef3f2;border-color:#fda29b}

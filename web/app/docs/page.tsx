@@ -201,20 +201,21 @@ const payment = await res.json();`}</Code>
    ['amount','number','Yes','GH₵; must meet the minimum payout in GET /api/settings'],
    ['phone','string','Yes','Destination Ghana MoMo number'],
    ['network','string','No','MTN (default), Telecel or AirtelTigo'],
-   ['speed','string','No','standard (default) or instant — instant only if the admin has enabled it'],
+   ['name','string','Yes','Name on the MoMo number'],
   ]}/>
   <Code title="Create payout">{`curl -X POST https://fastpay-pi.vercel.app/api/payouts \\
   -H "Authorization: Bearer ip_live_..." \\
   -H "Content-Type: application/json" \\
-  -d '{"amount":1000,"phone":"0244123456","network":"MTN","speed":"standard"}'`}</Code>
+  -d '{"amount":1000,"phone":"0244123456","network":"MTN","name":"Ama Mensah"}'`}</Code>
   <Code title="Response">{`{
   "id": "PO-...", "amount": 1000, "fee": 7, "net": 993,
   "phone": "0244123456", "network": "MTN",
-  "speed": "standard", "status": "queued"
+  "status": "pending", "balanceAfter": 4000
 }`}</Code>
-  <p>Status follows the admin payout mode: <code>pending_approval</code>
-  (manual mode, or above the auto-approve limit), <code>queued</code>
-  (scheduled settlement), or <code>processing</code> (instant). List payouts
+  <p>Payouts are manual: the amount is deducted from your balance
+  immediately and the payout stays <code>pending</code> until the admin
+  confirms it paid (<code>paid</code>) or rejects it
+  (<code>rejected</code>, amount refunded to your balance). List payouts
   with <code>GET /api/payouts</code> using the same auth.</p></Sec>
 
  <Sec id="api-keys" title="API keys">

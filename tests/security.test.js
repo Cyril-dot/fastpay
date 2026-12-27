@@ -225,17 +225,28 @@ test('MERCHANT SCOPED: keys/links/invoices/customers/team/verification/tx/payout
   assert.equal((await call('/api/search?q='+encodeURIComponent(link.data.link.ref),{headers:H2})).data.results.length,0);
   const notes=await call('/api/notifications',{headers:H});
   assert.ok(notes.data.notifications.length>=1);
-  // payout own + admin decision (clear fake provider key from gateway test)
+  // payout own + admin decision: manual, deducts immediately, pending
   secrets._reset();
+  ledger.creditDeposit({reference:'PO-SEED-1',amount:500,phone:'0241234567',
+    network:'MTN',merchantId:globalThis.__mid});
+  const balBefore=(await call('/api/balances',{headers:H})).data.available;
   const po=await call('/api/payouts',{method:'POST',headers:H,body:{amount:100}});
-  assert.equal(po.status,200);assert.equal(po.data.merchantId,globalThis.__mid);
+  assert.equal(po.status,200,JSON.stringify(po.data));
+  assert.equal(po.data.merchantId,globalThis.__mid);
+  assert.equal(po.data.status,'pending');assert.equal(po.data.manual,true);
   assert.equal(po.data.phone,'0241234567'); // profile payout default
+  assert.equal(po.data.payoutName,'Test Shop');
+  assert.equal(po.data.business,'Test Shop');assert.equal(po.data.email,'shop@test.gh');
+  assert.equal(po.data.balanceAfter,Math.round((balBefore-100)*100)/100);
+  assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
   assert.equal((await call('/api/payouts',{headers:H2})).data.length,0);
   assert.equal((await call('/api/payouts/decision',{method:'POST',headers:H,
     body:{id:po.data.id,action:'reject'}})).status,401);
   const dec=await call('/api/payouts/decision',{method:'POST',
     headers:{'x-admin-token':token},body:{id:po.data.id,action:'reject'}});
   assert.equal(dec.data.status,'rejected');
+  // reject refunds the deduction in full
+  assert.equal((await call('/api/balances',{headers:H})).data.available,balBefore);
   // admin merchants list real, merchant cannot
   assert.equal((await call('/api/merchants',{headers:H})).status,401);
   const ms=await call('/api/merchants',{headers:{'x-admin-token':token}});
@@ -529,7 +540,7 @@ test('SETTLEMENTS + SWEEP: timing buckets, sweep pays settled once, log kept',as
   const run=await call('/api/sweep/run',{method:'POST',headers:A,body:{}});
   const row=run.data.sweep.merchants.find(x=>x.merchantId===appMid);
   assert.ok(row);assert.equal(row.amount,avail);
-  assert.ok(['queued','processing','pending_approval'].includes(row.status));
+  assert.equal(row.status,'pending'); // manual: admin confirms paid, no dispatch
   // second sweep: reserved, nothing left to sweep for this merchant
   const run2=await call('/api/sweep/run',{method:'POST',headers:A,body:{}});
   assert.ok(!run2.data.sweep.merchants.some(x=>x.merchantId===appMid&&x.payoutId));
@@ -659,4 +670,57 @@ test('PAY errors exact: provider code surfaced, embedded=checkout, GH₵5,000 ca
     assert.equal(r.status,502);
     assert.equal(r.data.error.code,'unexpected_next_action');
   }finally{global.fetch=realFetch;secrets._reset();}
+});
+
+test('MANUAL PAYOUTS: deduct on request, confirm paid no double, reject refunds',async()=>{
+  const A={'x-admin-token':token},H={'x-merchant-token':globalThis.__mt};
+  ledger.creditDeposit({reference:'PO-SEED-2',amount:1000,phone:'0241234567',
+    network:'MTN',merchantId:globalThis.__mid});
+  const bal0=(await call('/api/balances',{headers:H})).data.available;
+  // over balance refused, nothing deducted
+  const over=await call('/api/payouts',{method:'POST',headers:H,
+    body:{amount:bal0+100,phone:'0241234567',network:'MTN',name:'Test Shop'}});
+  assert.equal(over.status,409);
+  assert.equal((await call('/api/balances',{headers:H})).data.available,bal0);
+  // request deducts immediately, pending, all admin details present
+  const po=await call('/api/payouts',{method:'POST',headers:H,
+    body:{amount:200,phone:'0241234567',network:'MTN',name:'Test Shop'}});
+  assert.equal(po.status,200,JSON.stringify(po.data));
+  assert.equal(po.data.status,'pending');
+  assert.ok(po.data.fee>0);assert.equal(po.data.net,Math.round((200-po.data.fee)*100)/100);
+  assert.equal(po.data.balanceAfter,Math.round((bal0-200)*100)/100);
+  assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  const adminList=await call('/api/payouts',{headers:A});
+  const row=adminList.data.find(x=>x.id===po.data.id);
+  for(const k of ['amount','fee','net','phone','payoutName','network','business','email','requestedAt','balanceAfter'])
+    assert.ok(row[k]!==undefined&&row[k]!=='',k);
+  // approve = confirm paid, no gateway fields, idempotent no double
+  const ap=await call('/api/payouts/decision',{method:'POST',headers:A,
+    body:{id:po.data.id,action:'approve'}});
+  assert.equal(ap.data.status,'paid');assert.ok(ap.data.paidAt);
+  assert.equal(ap.data.providerId,undefined);
+  const ap2=await call('/api/payouts/decision',{method:'POST',headers:A,
+    body:{id:po.data.id,action:'approve'}});
+  assert.equal(ap2.data.status,'paid');
+  assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  // paid cannot be rejected/refunded
+  assert.equal((await call('/api/payouts/decision',{method:'POST',headers:A,
+    body:{id:po.data.id,action:'reject'}})).status,409);
+  // second request then reject refunds in full, idempotent
+  const po2=await call('/api/payouts',{method:'POST',headers:H,body:{amount:50}});
+  assert.equal(po2.data.status,'pending');
+  assert.equal((await call('/api/balances',{headers:H})).data.available,
+    Math.round((po.data.balanceAfter-50)*100)/100);
+  const rj=await call('/api/payouts/decision',{method:'POST',headers:A,
+    body:{id:po2.data.id,action:'reject'}});
+  assert.equal(rj.data.status,'rejected');assert.ok(rj.data.refundedAt);
+  assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  const rj2=await call('/api/payouts/decision',{method:'POST',headers:A,
+    body:{id:po2.data.id,action:'reject'}});
+  assert.equal(rj2.data.status,'rejected');
+  assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  // merchant history shows pending/paid/rejected states
+  const mine=await call('/api/payouts',{headers:H});
+  assert.ok(mine.data.some(x=>x.id===po.data.id&&x.status==='paid'));
+  assert.ok(mine.data.some(x=>x.id===po2.data.id&&x.status==='rejected'));
 });
