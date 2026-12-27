@@ -53,9 +53,9 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const [unread,setUnread]=useState(0);
  const [collapsed,setCollapsed]=useState(false);
  const [me,setMe]=useState<any>(null);
- useEffect(()=>{setCollapsed(sessionStorage.getItem('ip_side')==='1');
+ useEffect(()=>{setCollapsed(localStorage.getItem('ip_side')==='1');
   if(!admin)api('/api/auth/me').then(r=>r.ok&&setMe(r.data.merchant||r.data));},[admin]);
- const toggleSide=()=>setCollapsed(v=>{sessionStorage.setItem('ip_side',v?'0':'1');return !v;});
+ const toggleSide=()=>setCollapsed(v=>{localStorage.setItem('ip_side',v?'0':'1');return !v;});
  useEffect(()=>{api('/api/notifications').then(r=>{
    if(r.ok){setNotes(r.data.notifications||[]);setUnread(r.data.unread||0);}});},[]);
  useEffect(()=>{if(query.trim().length<2){setResults([]);return;}

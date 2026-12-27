@@ -19,20 +19,16 @@ export default function AdminHome(){
  const merchants=s?.merchantCommissions
   ?Object.keys(s.merchantCommissions).length:0;
  const stats:[string,string,string][]=[
-  ['Volume (30 days)','GH₵ 0.00',''],
-  ['Platform balance','GH₵ 0.00',''],
-  ['Payouts pending',String(pending.length),
-   pending.length?'':'Queue clear'],
-  ['Merchants with custom commission',String(merchants),
-   ''],
-  ['Success rate','—',''],
-  ['Deposit commission',s?s.payinCommissionPct+'%':'—',
-   ''],
-  ['Withdrawal commission',
-   s?s.payoutCommissionPct+'% + GH₵'+s.payoutFlatFee:'—',
-   ''],
-  ['Settlement',s?`${s.settlement} · ${s.payoutMode}`:'—',
-   s&&s.instantEnabled?'Instant offered':'Instant off']];
+  ['Volume 30d','GH₵0.00',''],
+  ['Balance','GH₵0.00',''],
+  ['Payouts',String(pending.length),pending.length?'pending':'clear'],
+  ['Custom rates',String(merchants),'merchants'],
+  ['Success','—',''],
+  ['Deposit fee',s?s.payinCommissionPct+'%':'—',''],
+  ['Withdrawal fee',
+   s?s.payoutCommissionPct+'%+GH₵'+s.payoutFlatFee:'—',''],
+  ['Settlement',s?s.settlement:'—',
+   s?`${s.payoutMode}${s.instantEnabled?' · instant':''}`:'']];
  const pill=(ok:boolean|null,label:string)=>(
   <span className={`statusPill ${ok===null?'pillNeutral':ok?'pillOk':'pillWarn'}`}>
    {label}</span>);

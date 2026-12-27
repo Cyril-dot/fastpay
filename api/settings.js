@@ -1,5 +1,5 @@
 const {getSettings,setSettings}=require('../lib/store');
-const auth=require('../lib/auth');const v=require('../lib/validate');
+const auth=require('../lib/auth');const v=require('../lib/validate');const db=require('../lib/db');
 module.exports=(req,res)=>{
   if(req.method==='GET'){const s=getSettings();
     if(auth.isAdmin(req))return res.json(s);
@@ -40,7 +40,7 @@ module.exports=(req,res)=>{
           if(Number.isFinite(+c[k]))clean[k]=Math.min(100,Math.max(0,+c[k]));
         if(Number.isFinite(+c.withdrawalFlatFee))clean.withdrawalFlatFee=Math.max(0,+c.withdrawalFlatFee);
         patch.merchantCommissions[m]=clean;}}
-    return res.json(setSettings(patch));
+    const out=setSettings(patch);db.persist().catch(()=>{});return res.json(out);
   }
   res.status(405).json({error:'method not allowed'});
 };

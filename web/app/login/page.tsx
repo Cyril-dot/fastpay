@@ -5,13 +5,13 @@ import {AuthShell,PasswordField} from '@/components/auth';
 import {api,setToken,isApproved} from '@/lib/api';
 export default function Login(){
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');
- const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);const [remember,setRemember]=useState(true);
+ const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
  async function signIn(e:React.FormEvent){e.preventDefault();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){setMsg('Enter a valid email address.');return;}
   setBusy(true);setMsg('');
   const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:email.trim().toLowerCase(),password})});
   setBusy(false);
-  if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token,remember);
+  if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token);
    location.href=isApproved(r.data.merchant)?'/dashboard':'/pending';}
   else setMsg(r.data.error||'Sign in failed — try again.');
  }
@@ -25,8 +25,7 @@ export default function Login(){
     onChange={e=>setEmail(e.target.value)}/></label>
    <PasswordField value={password} onChange={setPassword}/>
    <div className="authRow">
-    <label className="checkRow" style={{padding:0}}>
-     <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> Remember me</label>
+    <span/>
     <Link href="/forgot-password" className="authLink">Forgot password?</Link>
    </div>
    <button type="submit" className="btn authBtn" disabled={busy}>

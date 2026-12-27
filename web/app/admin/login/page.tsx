@@ -13,7 +13,7 @@ export default function AdminLogin(){
   const r=await api('/api/admin/login',{method:'POST',
    body:JSON.stringify({email,password})});
   setBusy(false);
-  if(r.ok&&r.data.token){setToken('fp_admin_token',r.data.token,true);
+  if(r.ok&&r.data.token){setToken('fp_admin_token',r.data.token);
    location.href='/admin';}
   else setMsg(r.data.error||'Email or password is incorrect');
  }

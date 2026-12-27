@@ -1,8 +1,13 @@
-export const getToken=(k:string)=>typeof window==='undefined'?'':
-  (sessionStorage.getItem(k)||localStorage.getItem(k)||'');
-export function setToken(k:string,v:string,remember=false){
-  sessionStorage.removeItem(k);localStorage.removeItem(k);
-  (remember?localStorage:sessionStorage).setItem(k,v);}
+// Sessions persist in localStorage — refresh/restart never logs out.
+// Only token expiry or explicit sign out ends a session.
+export const getToken=(k:string)=>{if(typeof window==='undefined')return '';
+  const v=localStorage.getItem(k);
+  if(v)return v;
+  const s=sessionStorage.getItem(k); // migrate old session-only login
+  if(s){localStorage.setItem(k,s);sessionStorage.removeItem(k);return s;}
+  return '';};
+export function setToken(k:string,v:string){
+  sessionStorage.removeItem(k);localStorage.setItem(k,v);}
 export const clearToken=(k:string)=>{sessionStorage.removeItem(k);localStorage.removeItem(k);};
 export async function api(path:string,opts:RequestInit={}){
   const admin=getToken('fp_admin_token');

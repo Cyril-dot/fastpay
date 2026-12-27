@@ -10,7 +10,7 @@ export default function Signup(){
  async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setMsg('');
   const r=await api('/api/auth/signup',{method:'POST',body:JSON.stringify(f)});
   setBusy(false);
-  if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token,true);
+  if(r.ok&&r.data.token){setToken('ip_merchant_token',r.data.token);
    location.href='/pending';}
   else setMsg(r.data.error||'Could not create account — try again.');}
  return(<AuthShell title="Create your account" sub=""
