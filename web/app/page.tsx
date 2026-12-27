@@ -14,7 +14,7 @@ const PRODUCTS=[
 export default function Home(){
  const [s,setS]=useState<Settings|null>(null);
  useEffect(()=>{api('/api/settings').then(r=>r.ok&&setS(r.data));},[]);
- return(<>
+ return(<div className="homePage">
   <header className="siteHeader"><div className="wrap headerIn">
    <Logo/>
    <nav className="navCenter"><a href="#products">Products</a>
@@ -47,25 +47,28 @@ export default function Home(){
    </div>
   </div>
   </div>
-  <section className="block wrap" id="products"><h2>Products</h2>
+  <section className="block wrap" id="products"><div className="secHead"><span className="eyebrow2">Products</span><h2>Everything MoMo.</h2></div>
    <div className="grid">{PRODUCTS.map(([d,t,desc])=>(
-    <div className="card prod" key={t}><div className="icon"><Icon d={d}/></div><h3>{t}</h3></div>))}</div></section>
-  <section className="block wrap" style={{paddingTop:0}}><h2>How it works</h2>
+    <div className="card prod" key={t}><div className="icon"><Icon d={d}/></div><h3>{t}</h3><p>{desc}</p></div>))}</div></section>
+  <section className="block wrap tightTop"><div className="secHead"><span className="eyebrow2">How it works</span><h2>Paid in three steps.</h2></div>
    <div className="grid">
-    <Card title="1. Create payment"/>
-    <Card title="2. Customer approves"/>
-    <Card title="3. Net credited"/>
+    <div className="card step"><span>1</span><h3>Create payment</h3><p>Link or API</p></div>
+    <div className="card step"><span>2</span><h3>Customer approves</h3><p>MoMo prompt</p></div>
+    <div className="card step"><span>3</span><h3>Net credited</h3><p>Commission deducted</p></div>
    </div></section>
-  <section className="wrap"><div className="dark">
-   <span className="pill">DEVELOPERS</span>
-   <h2 style={{fontSize:'2.2rem',letterSpacing:'-.03em'}}>Built for developers,<br/>priced for Ghana.</h2>
+  <section className="wrap devWrap"><div className="dark">
+   <div className="darkCopy">
+    <span className="pill pillDark">Developers</span>
+    <h2>Built for developers,<br/>priced for Ghana.</h2>
+    <p>ip_live_ keys · Signed webhooks</p>
+    <Link className="btn" href="/docs">Read the API docs</Link>
+   </div>
    <pre>{`curl https://your-domain/api/payments \\
   -H "Authorization: Bearer ip_live_..." \\
   -H "Content-Type: application/json" \\
   -d '{"amount":250,"phone":"0244123456","network":"MTN"}'`}</pre>
-   <Link className="btn" href="/docs">Read the API docs</Link>
   </div></section>
-  <section className="block wrap" id="pricing"><h2>Pricing</h2>
+  <section className="block wrap" id="pricing"><div className="secHead"><span className="eyebrow2">Pricing</span><h2>Simple rates.</h2></div>
    <div className="grid">
     <div className="card stat statCard"><div className="k">Deposits</div>
      <div className="v">{s?s.payinCommissionPct+'%':'—'}</div>
@@ -77,14 +80,14 @@ export default function Home(){
      <div className="v">{s?s.settlement:'—'}</div>
      </div>
    </div></section>
-  <section className="block wrap" style={{paddingTop:0}}><h2>Questions</h2>
+  <section className="block wrap tightTop"><div className="secHead"><span className="eyebrow2">Questions</span><h2>Good to know.</h2></div>
    <div className="grid">
     <Card title="Networks"><p className="muted">MTN · Telecel · AirtelTigo</p></Card>
     <Card title="Settlement"><p className="muted">Same day · T+1 · T+2 · Weekly</p></Card>
     <Card title="API"><p className="muted">ip_live_ key · <Link href="/docs">Docs</Link></p></Card>
    </div></section>
-  <section className="wrap" style={{paddingBottom:72}}><div className="cta">
-   <h2 style={{fontSize:'2.2rem',letterSpacing:'-.03em',marginTop:0}}>Start accepting MoMo today</h2>
+  <section className="wrap ctaWrap"><div className="cta">
+   <h2>Start accepting MoMo today</h2><p>MTN · Telecel · AirtelTigo</p>
    
    <Link className="btn" href="/signup">Create free account</Link>
   </div></section>
@@ -95,7 +98,7 @@ export default function Home(){
     <div><b>Developers</b><Link href="/docs">Documentation</Link><Link href="/dashboard/developers">API keys</Link></div>
     <div><b>Networks</b><a>MTN MoMo</a><a>Telecel Cash</a><a>AirtelTigo Money</a></div>
    </div>
-   
+   <div className="footBase"><span>InstantPay</span><span>Accra, Ghana</span></div>
   </div></footer>
- </>);
+ </div>);
 }
