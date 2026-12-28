@@ -7,7 +7,7 @@ const {getSettings,setSettings}=require('../lib/store');
 const db=require('../lib/db');
 const pubLog=()=>sms.log.slice(0,100).map(x=>({id:x.id,kind:x.kind,
   reference:x.reference,phone:x.phone,status:x.status,code:x.code,
-  providerStatus:x.providerStatus||null,attempts:x.attempts||1,
+  providerStatus:x.providerStatus||null,providerId:x.providerId||null,attempts:x.attempts||1,
   sandbox:!!x.sandbox,error:x.error||null,at:x.at}));
 module.exports=async(req,res)=>{
   if(!auth.isAdmin(req))return res.status(401).json({error:'admin login required'});
@@ -17,7 +17,7 @@ module.exports=async(req,res)=>{
     return res.json({log:pubLog()});}
   if(path==='/api/sms/test'){
     if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-    const r=await sms.sendTestSms({phone:b.phone,sandbox:b.sandbox===true});
+    const r=await sms.sendTestSms({phone:b.phone,sandbox:b.sandbox===true,sample:b.sample});
     return res.status(r.ok?200:400).json(r);}
   if(path==='/api/sms'){
     if(req.method==='GET')return res.json({...sms.config(),log:pubLog()});

@@ -1136,3 +1136,77 @@ a{color:var(--info)}
  border-radius:4px 14px 14px 14px;line-height:1.55;color:#1d2939;overflow-wrap:anywhere;max-width:520px}
 .smsPreview small{display:block;margin-top:8px;color:#98a2b3;font-variant-numeric:tabular-nums}
 @media(max-width:400px){.smsPreview{padding:12px}.smsChip{padding:6px 10px}}
+
+/* v48 Arkesel sample SMS test: prominent card, phone preview, result */
+.smsTestCard{border:1px solid #ddd6fe;background:linear-gradient(180deg,#fbfaff,#fff);
+ box-shadow:0 18px 40px -24px rgba(91,33,182,.45)}
+.smsTestHead{display:flex;justify-content:space-between;align-items:flex-start;
+ gap:14px;margin-bottom:18px}
+.smsTestHead h3{margin:0;font-size:1.25rem;letter-spacing:-.02em}
+.smsTestHead small{color:#667085;font-weight:600}
+.smsTestGrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);
+ gap:22px;align-items:start}
+.smsTestForm{min-width:0}
+.smsSampleGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.smsModeSeg{display:flex;width:100%;margin:2px 0 8px}
+.smsModeSeg button{flex:1;padding:10px 0}
+.smsModeNote{display:block;color:#98a2b3;font-weight:600;margin-bottom:14px}
+.smsSendBtn{width:100%;padding:14px 20px;font-size:1rem;
+ background:linear-gradient(92deg,#5b21b6,#2563eb);
+ box-shadow:0 14px 28px -14px rgba(91,33,182,.65)}
+.smsSendBtn:disabled{opacity:.65;cursor:wait}
+.smsPhone{background:#101828;border-radius:28px;padding:14px;color:#fff;
+ box-shadow:0 28px 48px -22px rgba(16,24,40,.65);min-width:0}
+.smsPhoneBar{display:flex;align-items:center;gap:10px;padding:4px 4px 12px;
+ border-bottom:1px solid rgba(255,255,255,.14)}
+.smsPhoneBar>i{width:38px;height:38px;flex:none;border-radius:50%;
+ background:linear-gradient(135deg,#7c3aed,#2563eb);position:relative}
+.smsPhoneBar>i:after{content:"S";position:absolute;inset:0;display:grid;
+ place-items:center;font:800 .95rem var(--font-jakarta),sans-serif;color:#fff}
+.smsPhoneBar div{flex:1;min-width:0}
+.smsPhoneBar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smsPhoneBar small{color:#c7d2fe;font-variant-numeric:tabular-nums}
+.smsBubble{margin:16px 2px 10px;padding:14px 16px;background:#fff;color:#1d2939;
+ border-radius:6px 18px 18px 18px;line-height:1.55;overflow-wrap:anywhere;
+ box-shadow:0 10px 24px -14px rgba(0,0,0,.5)}
+.smsPhoneMeta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+ padding:2px 4px 4px;color:#c7d2fe;font-size:.8rem;font-weight:600;
+ font-variant-numeric:tabular-nums}
+.smsResult{margin-top:20px;border-radius:16px;padding:16px;border:1px solid}
+.smsResult.ok{background:#ecfdf3;border-color:#a6f4c5}
+.smsResult.err{background:#fef3f2;border-color:#fecdca}
+.smsResultHead{display:flex;align-items:flex-start;gap:12px}
+.smsResultHead div{flex:1;min-width:0}
+.smsResultHead b{display:block;font-size:1.02rem}
+.smsResultHead small{color:#475467;font-weight:600;overflow-wrap:anywhere}
+.smsResultIcon{width:34px;height:34px;flex:none;border-radius:50%;display:grid;
+ place-items:center;font-weight:800;color:#fff}
+.smsResult.ok .smsResultIcon{background:#12b76a}
+.smsResult.err .smsResultIcon{background:#e5484d}
+.smsResultGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:12px 18px;margin-top:16px;padding-top:14px;
+ border-top:1px solid rgba(16,24,40,.08)}
+.smsResultGrid span{display:block;color:#667085;font-size:.76rem;font-weight:800;
+ letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.smsResultGrid b{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.smsSandboxNote{display:block;margin-top:12px;color:#b54708;font-weight:700}
+@media(max-width:760px){
+ .smsTestGrid{grid-template-columns:1fr}
+ .smsPhone{max-width:420px;width:100%;margin:0 auto}
+ .smsResultGrid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:400px){
+ .smsSampleGrid{grid-template-columns:1fr 1fr;gap:0 10px}
+ .smsTestCard{padding:18px 14px}
+ .smsResult{padding:14px 12px}
+ .smsResultGrid{grid-template-columns:1fr 1fr;gap:10px 12px}
+ .smsResultHead .btn{flex:none}
+}
+.smsPhoneBar>i:after{content:attr(data-initial)}
+@media(max-width:400px){
+ .smsPhoneBar .statusPill{display:none}
+ .smsPhoneBar small{white-space:nowrap}
+ .smsResultHead{flex-wrap:wrap}
+ .smsResultHead div{flex:1 1 160px}
+ .smsResultHead .btn{margin-left:46px}
+}

@@ -802,11 +802,27 @@ test('ARKESEL SMS: config masked, template, send once, duplicate no second, disa
     const off=await sms.sendPaymentSms({reference:'SMS-REF-3',amount:5,
       phone:'0241234567',network:'MTN',business:'Test Shop'});
     assert.equal(off.skipped,'disabled');assert.equal(sends.length,2);
-    // test SMS still works while off, sandbox flag passed through
+    // sample SMS still works while off: editable sample data, sandbox flag,
+    // exact rendered message, detailed result, log entry
     r=await call('/api/sms/test',{method:'POST',headers:A,
-      body:{phone:'0241234567',sandbox:true}});
+      body:{phone:'0241234567',sandbox:true,
+        sample:{amount:'75.50',business:'Ama Store',reference:'IP-SAMPLE1',
+          network:'Telecel'}}});
     assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.ok,true);
     assert.equal(sends.at(-1).body.sandbox,true);
+    assert.match(sends.at(-1).body.message,
+      /Paid GH₵75\.50 to Ama Store ref IP-SAMPLE1 Telecel 0241234567/);
+    assert.equal(r.data.renderedMessage,sends.at(-1).body.message);
+    assert.equal(r.data.providerId,'sms-id-1');assert.equal(r.data.code,'success');
+    assert.equal(r.data.status,200);assert.equal(r.data.sandbox,true);
+    assert.equal(r.data.recipient,'0241•••567');
+    assert.equal(r.data.reference,'IP-SAMPLE1');assert.ok(r.data.at);
+    assert.ok(r.data.chars>0&&r.data.segments>=1);
+    assert.match(r.data.message,/not billed, not delivered/);
+    r=await call('/api/sms/log',{headers:A});
+    const srow=r.data.log.find(x=>x.reference==='IP-SAMPLE1');
+    assert.ok(srow);assert.equal(srow.kind,'test');assert.equal(srow.status,'sent');
+    assert.equal(srow.providerId,'sms-id-1');assert.equal(srow.sandbox,true);
     // log: masked number, status, code; no key anywhere
     r=await call('/api/sms/log',{headers:A});
     const row=r.data.log.find(x=>x.reference==='SMS-REF-1');
@@ -831,6 +847,21 @@ test('ARKESEL SMS: config masked, template, send once, duplicate no second, disa
     const again=await sms.sendPaymentSms({reference:'SMS-REF-4',amount:5,
       phone:'0241234567',network:'MTN',business:'Test Shop'});
     assert.equal(again.duplicate,true);assert.equal(n,2);
+    // failed sample: honest result panel data + failed log entry
+    sms._setFetch(async()=>({ok:false,status:402,
+      json:async()=>({status:'error',message:'Insufficient balance'})}));
+    r=await call('/api/sms/test',{method:'POST',headers:A,
+      body:{phone:'0241234567',sandbox:false,
+        sample:{amount:10,business:'Ama Store',reference:'IP-SAMPLE2',
+          network:'MTN'}}});
+    assert.equal(r.status,400);assert.equal(r.data.ok,false);
+    assert.equal(r.data.status,402);assert.equal(r.data.sandbox,false);
+    assert.match(r.data.message,/Insufficient balance/);
+    assert.match(r.data.renderedMessage,/Paid GH₵10\.00 to Ama Store/);
+    r=await call('/api/sms/log',{headers:A});
+    const frow=r.data.log.find(x=>x.reference==='IP-SAMPLE2');
+    assert.ok(frow);assert.equal(frow.status,'failed');
+    assert.equal(frow.providerStatus,402);
   }finally{sms._setFetch(null);
     await call('/api/sms',{method:'PUT',headers:A,body:{enabled:false}});secrets._reset();}
 });

@@ -18,6 +18,9 @@ export default function AdminSettings(){
  const [sms,setSms]=useState<any>(null);
  const [smsKey,setSmsKey]=useState('');const [testPhone,setTestPhone]=useState('');
  const [sandbox,setSandbox]=useState(true);
+ const [sample,setSample]=useState({amount:'50.00',business:'Test Shop',
+  reference:'IP-ABC123',network:'MTN'});
+ const [testResult,setTestResult]=useState<any>(null);
  const loadKeys=()=>api('/api/keys').then(r=>r.ok&&setKeys(r.data.keys||[]));
  useEffect(()=>{
   api('/api/settings').then(r=>r.ok?setS(r.data)
@@ -121,29 +124,38 @@ export default function AdminSettings(){
     value={secrets[k]} onChange={e=>setSecrets({...secrets,[k]:e.target.value})}/>
   </label>);
  const overrides=Object.entries(s.merchantCommissions||{});
- async function saveSms(patch:any={}){
-  const next={...sms,...patch};setSms(next);setBusy('sms');setMsg(null);
+ async function saveSms(patch:any={},quiet=false){
+  const next={...sms,...patch};setSms(next);if(!quiet)setBusy('sms');
+  if(!quiet)setMsg(null);
   const r=await api('/api/sms',{method:'PUT',body:JSON.stringify({
    enabled:next.enabled,sender:next.sender,template:next.template,
    ...(smsKey.trim()?{arkeselApiKey:smsKey.trim()}:{})})});
-  setBusy('');
-  if(r.ok){setSms({...next,...r.data,log:sms.log});setSmsKey('');
-   setMsg({ok:true,text:'SMS saved.'});}
-  else setMsg({ok:false,text:r.data.error||'SMS save failed.'});
+  if(!quiet)setBusy('');
+  if(r.ok){setSms((prev:any)=>({...next,...r.data,log:prev?.log}));setSmsKey('');
+   if(!quiet)setMsg({ok:true,text:'SMS saved.'});return true;}
+  setMsg({ok:false,text:r.data.error||'SMS save failed.'});return false;
  }
  async function testSms(){
   if(!testPhone.trim()){setMsg({ok:false,text:'Enter a test number.'});return;}
-  setBusy('smstest');setMsg(null);
+  setBusy('smstest');setMsg(null);setTestResult(null);
+  // Save current sender/message/key first: preview sent is exact.
+  if(!(await saveSms({},true))){setBusy('');return;}
   const r=await api('/api/sms/test',{method:'POST',
-   body:JSON.stringify({phone:testPhone.trim(),sandbox})});
+   body:JSON.stringify({phone:testPhone.trim(),sandbox,sample})});
   setBusy('');
-  setMsg({ok:!!r.data.ok,text:r.data.message||'Test failed.'});
-  api('/api/sms').then(x=>x.ok&&setSms(x.data));
+  setTestResult(r.data);
+  const x=await api('/api/sms');if(x.ok)setSms(x.data);
  }
+ const smsDate=new Date().toLocaleString('en-GB',{timeZone:'Africa/Accra',
+  day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',
+  hour12:false});
  const smsPreview=sms?String(sms.template||'')
-  .replace(/\{amount\}/g,'50.00').replace(/\{business\}/g,'Test Shop')
-  .replace(/\{reference\}/g,'IP-ABC123').replace(/\{phone\}/g,'0241234567')
-  .replace(/\{network\}/g,'MTN').replace(/\{date\}/g,'28 Dec 2026, 20:30'):'';
+  .replace(/\{amount\}/g,(parseFloat(sample.amount)||0).toFixed(2))
+  .replace(/\{business\}/g,sample.business||'Test Shop')
+  .replace(/\{reference\}/g,sample.reference||'IP-ABC123')
+  .replace(/\{phone\}/g,testPhone.trim()||'0241234567')
+  .replace(/\{network\}/g,sample.network)
+  .replace(/\{date\}/g,smsDate):'';
  const smsUnicode=/[^\x00-\x7F]/.test(smsPreview);
  const smsSeg=smsPreview?Math.ceil(smsPreview.length/(smsUnicode?70:160)):0;
  return(<>
@@ -242,22 +254,83 @@ export default function AdminSettings(){
      {busy==='sms'?'Saving…':'Save'}</button>
    </div>
   </Card>
-  <Card title="Test SMS">
-   <div className="setgrid">
-    <label>Number<input className="inp" inputMode="tel" placeholder="0241234567"
-     value={testPhone} onChange={e=>setTestPhone(e.target.value)}/></label>
+  <section className="card smsTestCard">
+   <div className="smsTestHead">
+    <div><h3>Test SMS</h3><small>Sample payment</small></div>
+    <span className={`statusPill ${sandbox?'pillWarn':'pillOk'}`}>
+     {sandbox?'Sandbox':'Live'}</span>
    </div>
-   <div className="toggleRow">
-    <div><b>Sandbox</b><small>Not billed · not delivered</small></div>
-    <label className="switch" aria-label="Sandbox test">
-     <input type="checkbox" checked={sandbox}
-      onChange={e=>setSandbox(e.target.checked)}/><i/></label>
+   <div className="smsTestGrid">
+    <div className="smsTestForm">
+     <label>Number<input className="inp" inputMode="tel" placeholder="0241234567"
+      value={testPhone} onChange={e=>setTestPhone(e.target.value)}/></label>
+     <div className="smsSampleGrid">
+      <label>Amount (GH₵)<input className="inp" inputMode="decimal" type="number"
+       min="0" step="0.01" value={sample.amount}
+       onChange={e=>setSample({...sample,amount:e.target.value})}/></label>
+      <label>Network<select className="inp" value={sample.network}
+       onChange={e=>setSample({...sample,network:e.target.value})}>
+       <option>MTN</option><option>Telecel</option>
+       <option>AirtelTigo</option></select></label>
+      <label>Business<input className="inp" maxLength={80} value={sample.business}
+       onChange={e=>setSample({...sample,business:e.target.value})}/></label>
+      <label>Reference<input className="inp mono" maxLength={40}
+       value={sample.reference}
+       onChange={e=>setSample({...sample,reference:e.target.value})}/></label>
+     </div>
+     <div className="seg smsModeSeg" role="tablist" aria-label="Test mode">
+      <button type="button" role="tab" aria-selected={sandbox}
+       className={sandbox?'on':''} onClick={()=>setSandbox(true)}>Sandbox</button>
+      <button type="button" role="tab" aria-selected={!sandbox}
+       className={!sandbox?'on':''} onClick={()=>setSandbox(false)}>Live</button>
+     </div>
+     <small className="smsModeNote">{sandbox
+      ?'Not billed · not delivered':'Real SMS · billed'}</small>
+     <button className="btn smsSendBtn" disabled={busy==='smstest'}
+      onClick={testSms}>
+      {busy==='smstest'?'Sending…':'Send sample SMS'}</button>
+    </div>
+    <div className="smsPhone" aria-label="Sample SMS preview">
+     <div className="smsPhoneBar"><i data-initial={(sms.sender||'I').slice(0,1).toUpperCase()}/>
+      <div><b>{sms.sender||'InstantPay'}</b>
+       <small>{testPhone.trim()||'0241234567'}</small></div>
+      <span className={`statusPill ${sandbox?'pillWarn':'pillOk'}`}>
+       {sandbox?'Sandbox':'Live'}</span></div>
+     <div className="smsBubble">{smsPreview}</div>
+     <div className="smsPhoneMeta">
+      <span>{smsPreview.length} chars · {smsSeg} SMS</span>
+      <span>{smsDate}</span></div>
+    </div>
    </div>
-   <div className="saveBar">
-    <button className="btn" disabled={busy==='smstest'} onClick={testSms}>
-     {busy==='smstest'?'Sending…':'Send test'}</button>
-   </div>
-  </Card>
+   {testResult&&(
+   <div className={`smsResult ${testResult.ok?'ok':'err'}`} role="status">
+    <div className="smsResultHead">
+     <span className="smsResultIcon">{testResult.ok?'✓':'!'}</span>
+     <div><b>{testResult.ok
+       ?(testResult.sandbox?'Sandbox sample accepted':'Sample SMS sent')
+       :'Sample SMS failed'}</b>
+      <small>{testResult.message}</small></div>
+     <button type="button" className="btn ghost btnXs"
+      onClick={()=>setTab('smslog')}>SMS log</button>
+    </div>
+    <div className="smsResultGrid">
+     <div><span>Status</span><b>{testResult.ok?'Sent':'Failed'}</b></div>
+     <div><span>Provider code</span><b className="mono">
+      {testResult.code||'—'}{testResult.status?' · '+testResult.status:''}</b></div>
+     <div><span>Provider ID</span><b className="mono">
+      {testResult.providerId||'—'}</b></div>
+     <div><span>Recipient</span><b>{testResult.recipient||testPhone}</b></div>
+     <div><span>Reference</span><b className="mono">
+      {testResult.reference||sample.reference}</b></div>
+     <div><span>Time</span><b>{testResult.at
+      ?new Date(testResult.at).toLocaleString('en-GB',{day:'2-digit',
+        month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+      :'—'}</b></div>
+    </div>
+    {testResult.sandbox&&<small className="smsSandboxNote">
+     Sandbox — not billed, not delivered to the phone.</small>}
+   </div>)}
+  </section>
   </>))}
 
   {tab==='smslog'&&(
