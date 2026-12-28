@@ -7,7 +7,7 @@ const auth=require('../lib/auth');const M=require('../lib/merchants');
 const ops=require('../lib/ops');const ow=require('../lib/onewallet');
 const ledger=require('../lib/ledger');const v=require('../lib/validate');
 const {getSettings,payouts,gateway,round2}=require('../lib/store');
-const {notify,ownerOf}=require('../lib/data');
+const {notify,ownerOf}=require('../lib/data');const sms=require('../lib/sms');
 const MAX_WITHDRAW=10000;
 async function dispatchPayout(p){ // gateway payout; parks honestly, never fakes
   if(!gateway().enabled)return {ok:false,parked:true,detail:'Gateway is switched off in Admin Settings — nothing sent.'};
@@ -142,6 +142,12 @@ module.exports=async(req,res)=>{
             amount:(r.data.merchant_amount??r.data.amount)/100,
             merchantId:a.merchantId||ownerOf(r.data.reference||a.reference),phone:r.data.phone||a.phone,network:r.data.network||a.network});
           ops.markAttempt({intentId:a.intentId},'succeeded');
+          if(credit&&!credit.error)
+            await sms.sendPaymentSms({reference:r.data.reference||a.reference,
+              amount:(r.data.merchant_amount??r.data.amount)/100,
+              phone:r.data.phone||a.phone,network:r.data.network||a.network,
+              business:(a.merchantId||ownerOf(r.data.reference||a.reference))
+                ?M.byId(a.merchantId||ownerOf(r.data.reference||a.reference))?.businessName:undefined});
           results.push({id:a.id,reference:a.reference,ok:true,status:'succeeded',
             credited:!credit.duplicate,net:credit.net??null});}
         else{ops.markAttempt({intentId:a.intentId},

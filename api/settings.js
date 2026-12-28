@@ -3,7 +3,7 @@ const auth=require('../lib/auth');const v=require('../lib/validate');const db=re
 module.exports=(req,res)=>{
   if(req.method==='GET'){const s=getSettings();
     if(auth.isAdmin(req))return res.json(s);
-    const {merchantCommissions,adminPayoutPhone,adminPayoutNetwork,...pub}=s;return res.json(pub);} // per-merchant rates + admin MoMo admin-only
+    const {merchantCommissions,adminPayoutPhone,adminPayoutNetwork,sms,...pub}=s;return res.json(pub);} // per-merchant rates + admin MoMo admin-only
   if(req.method==='PUT'){
     if(!auth.isAdmin(req))return res.status(401).json({error:'admin login required'});
     const b=req.body||{},patch={};

@@ -8,6 +8,7 @@ const secrets=require('../lib/secrets');
 const ledger=require('../lib/ledger');
 const ow=require('../lib/onewallet');
 const D=require('../lib/data');const ops=require('../lib/ops');
+const sms=require('../lib/sms');const M=require('../lib/merchants');
 const seen=new Set(); // event ids processed (in-memory; DB later)
 let keyCache={at:0,keys:new Map()};
 async function loadKeys(){
@@ -37,7 +38,15 @@ module.exports=async(req,res)=>{
   if(live&&!verified)return res.status(401).json({error:'bad or missing signature'});
   const event=req.body||{};
   const eventId=event.id||req.headers['x-onewallet-event-id'];
-  if(eventId&&seen.has(eventId))return res.json({received:true,duplicate:true});
+  if(eventId&&seen.has(eventId)){
+    // Duplicate delivery: never a second SMS, but a failed first SMS retries.
+    if(event.type==='payment_intent.succeeded'&&event.data?.reference){
+      const att=ops.attempts.find(x=>x.reference===event.data.reference);
+      await sms.sendPaymentSms({reference:event.data.reference,
+        amount:(event.data.merchant_amount??event.data.amount)/100,
+        phone:event.data.phone||att?.phone,network:event.data.network||att?.network,
+        business:att?.merchantId?M.byId(att.merchantId)?.businessName:undefined});}
+    return res.json({received:true,duplicate:true});}
   let credit=null;
   if(event.type==='payment_intent.succeeded'&&event.data){
     // Anti-tamper: re-query provider, credit ITS merchant_amount/reference, not body's.
@@ -60,6 +69,11 @@ module.exports=async(req,res)=>{
     if(inv)inv.status='paid';
     if(merchantId&&credit&&!credit.duplicate)
       D.notify(merchantId,'Payment received','GH₵ '+credit.net+' net · '+reference);
+    if(credit&&!credit.error)
+      await sms.sendPaymentSms({reference,amount,
+        phone:event.data.phone||attempt?.phone,
+        network:event.data.network||attempt?.network,
+        business:merchantId?M.byId(merchantId)?.businessName:undefined});
   }
   if(eventId)seen.add(eventId);
   console.log(JSON.stringify({webhook:event.type||'payment',verified}));

@@ -15,12 +15,16 @@ export default function AdminSettings(){
  const [keys,setKeys]=useState<any[]>([]);const [newKey,setNewKey]=useState('');
  const [copied,setCopied]=useState(false);const [gwPct,setGwPct]=useState('');
  const [tab,setTab]=useState('gateways');
+ const [sms,setSms]=useState<any>(null);
+ const [smsKey,setSmsKey]=useState('');const [testPhone,setTestPhone]=useState('');
+ const [sandbox,setSandbox]=useState(true);
  const loadKeys=()=>api('/api/keys').then(r=>r.ok&&setKeys(r.data.keys||[]));
  useEffect(()=>{
   api('/api/settings').then(r=>r.ok?setS(r.data)
    :setLoadErr('Could not load settings — check the backend, then sign in as admin.'));
   api('/api/secrets').then(r=>r.ok&&setSecretStatus(r.data));
   loadKeys();
+  api('/api/sms').then(r=>r.ok&&setSms(r.data));
  },[]);
  if(!s)return(<>
   <div className="pageHead"><h2>Settings</h2></div>
@@ -117,11 +121,37 @@ export default function AdminSettings(){
     value={secrets[k]} onChange={e=>setSecrets({...secrets,[k]:e.target.value})}/>
   </label>);
  const overrides=Object.entries(s.merchantCommissions||{});
+ async function saveSms(patch:any={}){
+  const next={...sms,...patch};setSms(next);setBusy('sms');setMsg(null);
+  const r=await api('/api/sms',{method:'PUT',body:JSON.stringify({
+   enabled:next.enabled,sender:next.sender,template:next.template,
+   ...(smsKey.trim()?{arkeselApiKey:smsKey.trim()}:{})})});
+  setBusy('');
+  if(r.ok){setSms({...next,...r.data,log:sms.log});setSmsKey('');
+   setMsg({ok:true,text:'SMS saved.'});}
+  else setMsg({ok:false,text:r.data.error||'SMS save failed.'});
+ }
+ async function testSms(){
+  if(!testPhone.trim()){setMsg({ok:false,text:'Enter a test number.'});return;}
+  setBusy('smstest');setMsg(null);
+  const r=await api('/api/sms/test',{method:'POST',
+   body:JSON.stringify({phone:testPhone.trim(),sandbox})});
+  setBusy('');
+  setMsg({ok:!!r.data.ok,text:r.data.message||'Test failed.'});
+  api('/api/sms').then(x=>x.ok&&setSms(x.data));
+ }
+ const smsPreview=sms?String(sms.template||'')
+  .replace(/\{amount\}/g,'50.00').replace(/\{business\}/g,'Test Shop')
+  .replace(/\{reference\}/g,'IP-ABC123').replace(/\{phone\}/g,'0241234567')
+  .replace(/\{network\}/g,'MTN').replace(/\{date\}/g,'28 Dec 2026, 20:30'):'';
+ const smsUnicode=/[^\x00-\x7F]/.test(smsPreview);
+ const smsSeg=smsPreview?Math.ceil(smsPreview.length/(smsUnicode?70:160)):0;
  return(<>
   <div className="pageHead"><h2>Settings</h2></div>
   {msg&&<div className={msg.ok?'toast ok':'toast err'} role="status">{msg.text}</div>}
   <div className="seg setTabs" role="tablist" aria-label="Settings">
-   {[['gateways','Gateways'],['payout','Payout & commission'],
+   {[['gateways','Gateways'],['sms','SMS'],['smslog','SMS log'],
+    ['payout','Payout & commission'],
     ['merchant','Merchant commission'],['keys','API keys']].map(([id,label])=>(
     <button key={id} role="tab" aria-selected={tab===id}
      className={tab===id?'on':''} onClick={()=>{setTab(id);setMsg(null);}}>
@@ -170,6 +200,85 @@ export default function AdminSettings(){
    </div>
   </Card>
   </>)}
+
+
+  {tab==='sms'&&(!sms?<Card><p className="muted">Loading SMS…</p></Card>:(<>
+  <Card title="Arkesel SMS">
+   <div className="toggleRow">
+    <div><b>Payment SMS</b>
+     <small>{sms.enabled?'ON':'OFF'} · {sms.keySet?'Key set':'No key'}</small></div>
+    <label className="switch" aria-label="Payment SMS enabled">
+     <input type="checkbox" checked={!!sms.enabled} disabled={busy==='sms'}
+      onChange={e=>saveSms({enabled:e.target.checked})}/><i/></label>
+   </div>
+   <div className="setgrid" style={{marginTop:14}}>
+    <label>Arkesel API key
+     <span className={`statusPill ${sms.keySet?'pillOk':'pillWarn'}`}
+      style={{marginLeft:8}}>{sms.keySet?'Set':'Not set'}</span>
+     <input className="inp" type="password" autoComplete="off"
+      placeholder={sms.keySet?'••••••••':'Paste key'} value={smsKey}
+      onChange={e=>setSmsKey(e.target.value)}/></label>
+    <label>Sender name <small className="muted">{String(sms.sender||'').length}/11</small>
+     <input className="inp" maxLength={11} value={sms.sender||''}
+      onChange={e=>setSms({...sms,sender:e.target.value})}/></label>
+   </div>
+   <label style={{display:'block',marginTop:6}}>Message
+    <textarea className="inp smsTpl" rows={3} maxLength={480}
+     value={sms.template||''}
+     onChange={e=>setSms({...sms,template:e.target.value})}/></label>
+   <div className="smsChips">
+    {['amount','business','reference','phone','network','date'].map(k=>(
+     <button key={k} type="button" className="smsChip"
+      onClick={()=>setSms({...sms,template:(sms.template||'')+' {'+k+'}'})}>
+      {'{'+k+'}'}</button>))}
+   </div>
+   <div className="smsPreview">
+    <span>{sms.sender||'InstantPay'}</span>
+    <p>{smsPreview}</p>
+    <small>{smsPreview.length} chars · {smsSeg} SMS</small>
+   </div>
+   <div className="saveBar">
+    <button className="btn" disabled={busy==='sms'} onClick={()=>saveSms()}>
+     {busy==='sms'?'Saving…':'Save'}</button>
+   </div>
+  </Card>
+  <Card title="Test SMS">
+   <div className="setgrid">
+    <label>Number<input className="inp" inputMode="tel" placeholder="0241234567"
+     value={testPhone} onChange={e=>setTestPhone(e.target.value)}/></label>
+   </div>
+   <div className="toggleRow">
+    <div><b>Sandbox</b><small>Not billed · not delivered</small></div>
+    <label className="switch" aria-label="Sandbox test">
+     <input type="checkbox" checked={sandbox}
+      onChange={e=>setSandbox(e.target.checked)}/><i/></label>
+   </div>
+   <div className="saveBar">
+    <button className="btn" disabled={busy==='smstest'} onClick={testSms}>
+     {busy==='smstest'?'Sending…':'Send test'}</button>
+   </div>
+  </Card>
+  </>))}
+
+  {tab==='smslog'&&(
+  <Card title="SMS log">
+   {sms?.log?.length?(
+    <table className="admTable"><thead><tr>
+     <th>Reference</th><th>Number</th><th>Status</th><th>Code</th><th>Date</th>
+    </tr></thead><tbody>
+     {sms.log.map((x:any)=>(
+      <tr key={x.id}>
+       <td className="cellMain mono">{x.reference}{x.kind==='test'?' · test':''}</td>
+       <td data-label="Number">{x.phone}</td>
+       <td data-label="Status"><span className={`statusPill ${x.status==='sent'
+        ?'pillOk':x.status==='failed'?'pillBad':'pillWarn'}`}>{x.status}</span></td>
+       <td data-label="Code">{x.code||'—'}{x.providerStatus?' · '+x.providerStatus:''}</td>
+       <td data-label="Date">{new Date(x.at).toLocaleString('en-GB',
+        {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</td>
+      </tr>))}
+    </tbody></table>)
+   :<Empty text="No SMS yet"/>}
+  </Card>)}
 
   {tab==='payout'&&(
   <Card title="Payout & commission">

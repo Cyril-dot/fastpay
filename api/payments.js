@@ -7,13 +7,14 @@ const secrets=require('../lib/secrets');
 const v=require('../lib/validate');
 const auth=require('../lib/auth');const crypto=require('crypto');
 const D=require('../lib/data');const M=require('../lib/merchants');const ops=require('../lib/ops');
+const sms=require('../lib/sms');
 const idem=new Map();const phoneHits=new Map();
 const intentToken=id=>crypto.createHmac('sha256',auth.TOKEN_SECRET).update('intent:'+id).digest('base64url');
 const intentOk=(id,t)=>{try{return crypto.timingSafeEqual(Buffer.from(intentToken(id)),Buffer.from(String(t||'')));}catch{return false;}}; // Idempotency-Key/reference -> response (in-memory)
 // Credit a confirmed provider intent: merchant from link/invoice owner,
 // phone/network from the recorded attempt (provider intent has neither),
 // net once (ledger dedupes on reference), persist immediately.
-function creditConfirmed(d,intentId,fallbackMerchantId){
+async function creditConfirmed(d,intentId,fallbackMerchantId){
   const reference=d.reference;
   const amount=(d.merchant_amount??d.amount)/100;
   if(!reference||!Number.isFinite(amount)||amount<=0)return null;
@@ -26,6 +27,12 @@ function creditConfirmed(d,intentId,fallbackMerchantId){
   if(inv)inv.status='paid';
   if(merchantId&&credit&&!credit.duplicate&&!credit.error)
     D.notify(merchantId,'Payment received','GH₵ '+credit.net+' net · '+reference);
+  // SMS once per reference (dedupe inside lib/sms; failure never blocks credit).
+  // Called even on duplicate credit so a failed first SMS can retry safely.
+  if(credit&&!credit.error)
+    await sms.sendPaymentSms({reference,amount,phone:d.phone||attempt?.phone,
+      network:d.network||attempt?.network,
+      business:merchantId?M.byId(merchantId)?.businessName:undefined});
   try{require('../lib/db').persist().catch(()=>{});}catch{}
   return credit;}
 module.exports=async(req,res)=>{
@@ -49,7 +56,7 @@ module.exports=async(req,res)=>{
     if(!/^\d{4,8}$/.test(String(b.otp))||!v.reference(String(b.intentId).replace(/[^A-Za-z0-9_-]/g,'x')))
       return res.status(400).json({error:'invalid otp or intentId'});
     const r=await ow.authorizeOtp(b.intentId,String(b.otp));
-    if(r.ok&&r.data.status==='succeeded')creditConfirmed(r.data,b.intentId,keyRec?.merchantId);
+    if(r.ok&&r.data.status==='succeeded')await creditConfirmed(r.data,b.intentId,keyRec?.merchantId);
     return res.status(r.status).json(r.data);
   }
   if(req.method==='GET'&&(req.query?.intentId||b.intentId)){
@@ -59,7 +66,7 @@ module.exports=async(req,res)=>{
     const r=await ow.getPayment(intentId);
     let credit=null;
     if(r.ok&&r.data.status==='succeeded')
-      credit=creditConfirmed(r.data,intentId,keyRec?.merchantId);
+      credit=await creditConfirmed(r.data,intentId,keyRec?.merchantId);
     else if(r.ok&&['failed','cancelled','expired'].includes(r.data.status))
       ops.markAttempt({intentId},r.data.status);
     return res.status(r.status).json(credit?{...r.data,

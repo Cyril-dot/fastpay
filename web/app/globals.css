@@ -1123,3 +1123,16 @@ a{color:var(--info)}
 @media(max-width:400px){.payCard .appTop .statusPill{margin-left:0}}
 .payActions .btn.danger{background:#fff;color:#b42318;border:1px solid #fecdca;box-shadow:none}
 .payActions .btn.danger:hover{background:#fef3f2;border-color:#fda29b}
+
+/* v47 Arkesel SMS settings: template, chips, preview */
+.smsTpl{margin-top:6px;resize:vertical;min-height:84px;line-height:1.5}
+.smsChips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.smsChip{border:1px solid var(--line);background:#f9fafb;color:#344054;
+ border-radius:999px;padding:6px 12px;font:600 .82rem ui-monospace,Menlo,monospace;cursor:pointer}
+.smsChip:hover{border-color:#c9b8ff;background:#f5f0ff;color:var(--brand)}
+.smsPreview{margin-top:16px;padding:16px;background:#f9fafb;border:1px solid #eef0f3;border-radius:14px}
+.smsPreview span{display:block;font-weight:700;color:var(--ink);margin-bottom:8px}
+.smsPreview p{margin:0;padding:12px 14px;background:#fff;border:1px solid #eef0f3;
+ border-radius:4px 14px 14px 14px;line-height:1.55;color:#1d2939;overflow-wrap:anywhere;max-width:520px}
+.smsPreview small{display:block;margin-top:8px;color:#98a2b3;font-variant-numeric:tabular-nums}
+@media(max-width:400px){.smsPreview{padding:12px}.smsChip{padding:6px 10px}}

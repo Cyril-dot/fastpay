@@ -747,3 +747,90 @@ test('MANUAL PAYOUTS: deduct on request, confirm paid no double, reject refunds'
   assert.ok(mine.data.some(x=>x.id===po.data.id&&x.status==='paid'));
   assert.ok(mine.data.some(x=>x.id===po2.data.id&&x.status==='rejected'));
 });
+
+test('ARKESEL SMS: config masked, template, send once, duplicate no second, disabled no send',async()=>{
+  const sms=require('../lib/sms');const A={'x-admin-token':token};
+  // admin-only + key never returned
+  assert.equal((await call('/api/sms')).status,401);
+  assert.equal((await call('/api/sms/log')).status,401);
+  assert.equal((await call('/api/sms/test',{method:'POST',body:{phone:'0241234567'}})).status,401);
+  let r=await call('/api/sms',{method:'PUT',headers:A,body:{enabled:true,
+    sender:'InstantPay',arkeselApiKey:'ark-test-key-1234567890',
+    template:'Paid GH₵{amount} to {business} ref {reference} {network} {phone} {date}'}});
+  assert.equal(r.status,200,JSON.stringify(r.data));
+  assert.equal(r.data.keySet,true);
+  assert.ok(!JSON.stringify(r.data).includes('ark-test-key'));
+  r=await call('/api/sms',{headers:A});
+  assert.ok(!JSON.stringify(r.data).includes('ark-test-key'));
+  // public settings leak neither sms config nor key; merchant cannot read it
+  const pub=await call('/api/settings');assert.equal(pub.data.sms,undefined);
+  assert.ok(!JSON.stringify(pub.data).includes('ark-test-key'));
+  assert.equal((await call('/api/sms',{headers:{'x-merchant-token':globalThis.__mt}})).status,401);
+  // sender >11 refused (Arkesel documented limit)
+  assert.equal((await call('/api/sms',{method:'PUT',headers:A,
+    body:{sender:'InstantPayLong'}})).status,400);
+  // template render exact
+  assert.equal(sms.renderTemplate('GH₵{amount} {business} {reference} {network}',
+    {amount:'50.00',business:'Test Shop',reference:'IP-1',network:'MTN'}),
+    'GH₵50.00 Test Shop IP-1 MTN');
+  assert.equal(sms.intlPhone('0241234567'),'+233241234567');
+  assert.equal(sms.maskPhone('0241234567'),'0241•••567');
+  // mocked Arkesel: documented endpoint/header/body shape
+  const sends=[];
+  sms._setFetch(async(url,o)=>{sends.push({url,headers:o.headers,body:JSON.parse(o.body)});
+    return {ok:true,status:200,json:async()=>({status:'success',
+      data:[{recipient:'+233241234567',id:'sms-id-1'}]})};});
+  try{
+    const one=await sms.sendPaymentSms({reference:'SMS-REF-1',amount:50,
+      phone:'0241234567',network:'MTN',business:'Test Shop'});
+    assert.equal(one.status,'sent');assert.equal(sends.length,1);
+    assert.equal(sends[0].url,'https://sms.arkesel.com/api/v2/sms/send');
+    assert.equal(sends[0].headers['api-key'],'ark-test-key-1234567890');
+    assert.equal(sends[0].body.sender,'InstantPay');
+    assert.deepEqual(sends[0].body.recipients,['+233241234567']);
+    assert.match(sends[0].body.message,/Paid GH₵50\.00 to Test Shop ref SMS-REF-1 MTN 0241234567/);
+    // duplicate confirmation / webhook path: no second SMS
+    const dup=await sms.sendPaymentSms({reference:'SMS-REF-1',amount:50,
+      phone:'0241234567',network:'MTN',business:'Test Shop'});
+    assert.equal(dup.duplicate,true);assert.equal(sends.length,1);
+    // concurrent race: claim-before-send, still one
+    await Promise.all([1,2,3].map(()=>sms.sendPaymentSms({reference:'SMS-REF-2',
+      amount:5,phone:'0241234567',network:'MTN',business:'Test Shop'})));
+    assert.equal(sends.length,2);
+    // disabled: no send
+    await call('/api/sms',{method:'PUT',headers:A,body:{enabled:false}});
+    const off=await sms.sendPaymentSms({reference:'SMS-REF-3',amount:5,
+      phone:'0241234567',network:'MTN',business:'Test Shop'});
+    assert.equal(off.skipped,'disabled');assert.equal(sends.length,2);
+    // test SMS still works while off, sandbox flag passed through
+    r=await call('/api/sms/test',{method:'POST',headers:A,
+      body:{phone:'0241234567',sandbox:true}});
+    assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.ok,true);
+    assert.equal(sends.at(-1).body.sandbox,true);
+    // log: masked number, status, code; no key anywhere
+    r=await call('/api/sms/log',{headers:A});
+    const row=r.data.log.find(x=>x.reference==='SMS-REF-1');
+    assert.ok(row);assert.equal(row.phone,'0241•••567');
+    assert.equal(row.status,'sent');assert.equal(row.code,'success');
+    assert.ok(!JSON.stringify(r.data).includes('ark-test-key'));
+    assert.ok(!JSON.stringify(r.data).includes('0241234567'));
+  }finally{sms._setFetch(null);}
+  // failure logged, credit path unblocked, retry on next confirmation succeeds once
+  await call('/api/sms',{method:'PUT',headers:A,body:{enabled:true}});
+  let n=0;
+  sms._setFetch(async()=>{n++;
+    return n===1?{ok:false,status:402,json:async()=>({status:'error',message:'Insufficient balance'})}
+      :{ok:true,status:200,json:async()=>({status:'success',data:[{recipient:'+233241234567',id:'sms-id-2'}]})};});
+  try{
+    const f=await sms.sendPaymentSms({reference:'SMS-REF-4',amount:5,
+      phone:'0241234567',network:'MTN',business:'Test Shop'});
+    assert.equal(f.status,'failed');
+    const ok=await sms.sendPaymentSms({reference:'SMS-REF-4',amount:5,
+      phone:'0241234567',network:'MTN',business:'Test Shop'});
+    assert.equal(ok.status,'sent');assert.equal(n,2);
+    const again=await sms.sendPaymentSms({reference:'SMS-REF-4',amount:5,
+      phone:'0241234567',network:'MTN',business:'Test Shop'});
+    assert.equal(again.duplicate,true);assert.equal(n,2);
+  }finally{sms._setFetch(null);
+    await call('/api/sms',{method:'PUT',headers:A,body:{enabled:false}});secrets._reset();}
+});

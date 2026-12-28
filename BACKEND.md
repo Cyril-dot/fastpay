@@ -133,3 +133,16 @@ https://fastpay-ohhb.onrender.com/api/webhook — Ed25519, no secret. Vercel fro
   gateway payout or parks approved for sweep retry. Saved MoMo via
   PUT /api/settings {adminPayoutPhone,adminPayoutNetwork} (admin-only, never public).
 - Refunds/sweeps/attempts persist in the DB snapshot (payment_links.ops).
+- SMS (Arkesel, documented v2 only): POST https://sms.arkesel.com/api/v2/sms/send,
+  api-key header, body {sender (<=11 chars), message, recipients:[+233...]},
+  sandbox:true = not billed/not delivered (admin test only). Success
+  {status:'success',data:[{recipient,id}]}; errors 401/402/403/422/500.
+  No documented balance endpoint found — none called. Admin only:
+  GET/PUT /api/sms {enabled,sender,template,arkeselApiKey?} (key never
+  returned, set/missing only, DB-persisted; ARKESEL_API_KEY env fallback),
+  POST /api/sms/test {phone,sandbox}, GET /api/sms/log (masked numbers).
+  Template placeholders {amount} {business} {reference} {phone} {network}
+  {date}. Sent to payer once per payment reference on confirmed credit
+  (confirm poll, webhook, stuck recheck; claim-before-send dedupe, failed
+  retries on later confirmation, failure never blocks credit). Log persists
+  in DB snapshot (payment_links.smsLog). Merchant/public never see key/config.

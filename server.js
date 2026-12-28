@@ -31,6 +31,8 @@ const routes={
   '/api/sweep-log':require('./api/ops'),'/api/sweep/run':require('./api/ops'),
   '/api/withdraw':require('./api/ops'),'/api/admin/withdraw':require('./api/ops'),
   '/api/admin/stats':require('./api/ops'),
+  '/api/sms':require('./api/sms'),'/api/sms/test':require('./api/sms'),
+  '/api/sms/log':require('./api/sms'),
 };
 const server=http.createServer(async(req,res)=>{await db.init();
   res.json=o=>{if(!res.headersSent)res.writeHead(res.statusCode||200,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
