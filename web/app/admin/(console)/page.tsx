@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
+import Link from 'next/link';
 import {Card,Empty} from '@/components/ui';
 import {api,Settings} from '@/lib/api';
 import {IncomeChart} from '@/components/income';
@@ -40,6 +41,14 @@ export default function AdminHome(){
  const recent:any[]=st?.recent||[];
  return(<>
   <div className="pageHead"><h2>Overview</h2></div>
+  {pending>0&&<div className="withdrawAlert" role="alert">
+   <span className="withdrawAlertIcon" aria-hidden="true">!</span>
+   <div className="withdrawAlertText">
+    <b>{pending} withdrawal{pending===1?'':'s'} awaiting approval</b>
+    <small>{money(st?.pendingWithdrawalNet)} net to pay · approve before any money is sent</small>
+   </div>
+   <Link href="/admin/payouts" className="btn withdrawAlertBtn">Review</Link>
+  </div>}
   <div className="grid statsGrid">{stats.map(([k,v,sub])=>(
    <div className="card stat statCard" key={k}><div className="k">{k}</div>
    <div className="v">{v}</div><div className="s">{sub}</div></div>))}</div>

@@ -4,7 +4,7 @@ const crypto=require('crypto');
 const M=require('../lib/merchants');const auth=require('../lib/auth');
 const apikeys=require('../lib/apikeys');const ledger=require('../lib/ledger');
 const {payouts}=require('../lib/store');const v=require('../lib/validate');
-const D=require('../lib/data');
+const D=require('../lib/data');const opsLib=require('../lib/ops');
 const round2=n=>Math.round(n*100)/100;
 function scope(req){ // {merchantId} merchant, {admin:true}, or null
   const m=M.fromReq(req);if(m)return {merchant:m,merchantId:m.id};
@@ -119,8 +119,21 @@ module.exports=async(req,res)=>{
   if(path==='/api/notifications'){
     const mine=D.notifications.filter(n=>s.admin?n.audience==='admin'
       :(n.merchantId===mid&&n.audience==='merchant'));
-    if(req.method==='GET')return res.json({notifications:mine,unread:mine.filter(n=>!n.read).length});
+    if(req.method==='GET'){
+      const out={notifications:mine.slice(0,50),
+        unread:mine.filter(n=>!n.read).length};
+      if(s.admin){ // actionable pending counts drive the bell badge
+        const withdrawals=payouts.filter(p=>p.source!=='admin_withdrawal'&&
+          ['pending','pending_approval','queued'].includes(p.status)).length;
+        const applications=M._all().filter(m=>
+          m.verification?.status==='pending_review').length;
+        const refunds=opsLib.refunds.filter(r=>
+          ['pending','approved'].includes(r.status)).length;
+        out.counts={withdrawals,applications,refunds,
+          total:withdrawals+applications+refunds};}
+      return res.json(out);}
     if(req.method==='POST'){mine.forEach(n=>{if(!b.id||n.id===b.id)n.read=true;});
+      try{require('../lib/db').persist().catch(()=>{});}catch{}
       return res.json({ok:true});}
   }
   if(path==='/api/search'&&req.method==='GET'){

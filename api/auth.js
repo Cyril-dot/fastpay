@@ -20,7 +20,7 @@ module.exports=(req,res)=>{
       ghanaCard:card||undefined,registration:b.registration});
     if(r.error)return res.status(r.status).json({error:r.error});
     notify(r.merchant.id,'Application submitted','Your InstantPay application is pending. Live payments unlock after admin approval.');
-    notify(r.merchant.id,'New merchant signup',r.merchant.businessName+' ('+r.merchant.email+')','admin');
+    notify(r.merchant.id,'New application',r.merchant.businessName+' ('+r.merchant.email+')','admin',{kind:'application',href:'/admin/applications',refId:r.merchant.id,business:r.merchant.businessName});
     return res.status(201).json({merchant:M.pub(r.merchant),...M.issueToken(r.merchant)});
   }
   if(path==='/api/auth/login'){

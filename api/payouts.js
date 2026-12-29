@@ -7,7 +7,7 @@ const apikeys=require('../lib/apikeys');
 const v=require('../lib/validate');
 const M=require('../lib/merchants');
 const ledger=require('../lib/ledger');
-const {notify}=require('../lib/data');
+const {notify,clearAdmin}=require('../lib/data');
 const RESERVED=['pending','pending_approval','queued','approved','processing','paid'];
 const persist=()=>{try{require('../lib/db').persist().catch(()=>{});}catch{}};
 function availableBalance(merchantId){
@@ -50,8 +50,9 @@ module.exports=async(req,res)=>{
       p.status='rejected';p.decidedAt=new Date().toISOString();
       p.refundedAt=p.decidedAt;p.manual=true;}
     else return res.status(400).json({error:'action must be approve or reject'});
-    persist();
+    clearAdmin('withdrawal',p.id);
     if(p.merchantId)notify(p.merchantId,'Payout '+p.status,'GH₵ '+p.net+' net · '+p.id);
+    persist();
     return res.json(enrich(p));}
   if(req.method==='GET'){
     const rows=admin?payouts:payouts.filter(p=>p.merchantId===merchantId);
@@ -81,9 +82,14 @@ module.exports=async(req,res)=>{
     speed:'standard',source:'merchant',manual:true,status:'pending',
     balanceBefore,balanceAfter:round2(balanceBefore-amount),
     requestedAt:now,createdAt:now};
-  payouts.unshift(payout);persist();
+  payouts.unshift(payout);
   notify(merchantId,'Payout pending','GH₵ '+payout.net+' net to '+phone);
-  notify(merchantId,'Payout requested',payout.business+' · GH₵ '+payout.net+' net · '+phone,'admin');
+  notify(merchantId,'Withdrawal requested',
+    payout.business+' · GH₵ '+payout.amount.toFixed(2)+' (net GH₵ '+
+    payout.net.toFixed(2)+') · '+name+' · '+phone+' · '+network,
+    'admin',{kind:'withdrawal',href:'/admin/payouts',refId:payout.id,
+      amount:payout.amount,net:payout.net,phone,business:payout.business});
+  persist();
   res.json(enrich(payout));
 };
 module.exports.availableBalance=availableBalance;

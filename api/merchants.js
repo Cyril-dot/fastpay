@@ -22,6 +22,7 @@ module.exports=(req,res)=>{
     if(b.action==='reject'&&!['application_pending','pending_review'].includes(m.verification?.status))
       return res.status(409).json({error:'application is not awaiting a decision'});
     const out=M.decide(b.id,b.action,b.reason);
+    D.clearAdmin('application',m.id);
     D.notify(m.id,b.action==='approve'?'Account verified — live':'Application rejected',
       b.action==='approve'?'Your payment links and live keys are now live.':(b.reason||'Submit updated documents to try again.'));
     return res.json({merchant:M.pub(out)});}

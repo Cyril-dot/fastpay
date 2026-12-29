@@ -50,21 +50,32 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
  const [searchOpen,setSearchOpen]=useState(false);
  const [query,setQuery]=useState('');const [results,setResults]=useState<any[]>([]);
  const [notes,setNotes]=useState<any[]>([]);const [notesOpen,setNotesOpen]=useState(false);
- const [unread,setUnread]=useState(0);
+ const [unread,setUnread]=useState(0);const [counts,setCounts]=useState<any>(null);
  const [collapsed,setCollapsed]=useState(false);
  const [me,setMe]=useState<any>(null);
  useEffect(()=>{setCollapsed(localStorage.getItem('ip_side')==='1');
   if(!admin)api('/api/auth/me').then(r=>r.ok&&setMe(r.data.merchant||r.data));},[admin]);
  const toggleSide=()=>setCollapsed(v=>{localStorage.setItem('ip_side',v?'0':'1');return !v;});
- useEffect(()=>{api('/api/notifications').then(r=>{
-   if(r.ok){setNotes(r.data.notifications||[]);setUnread(r.data.unread||0);}});},[]);
+ useEffect(()=>{const load=()=>api('/api/notifications').then(r=>{
+   if(r.ok){setNotes(r.data.notifications||[]);setUnread(r.data.unread||0);
+    setCounts(r.data.counts||null);}});
+  load();const t=setInterval(load,30000);return ()=>clearInterval(t);},[]);
+ const badge=admin?(counts?.total??unread):unread;
+ const navBadge=(href:string)=>!admin||!counts?0:
+  href==='/admin/payouts'?counts.withdrawals
+  :href==='/admin/applications'?counts.applications
+  :href==='/admin/refunds'?counts.refunds:0;
  useEffect(()=>{if(query.trim().length<2){setResults([]);return;}
   const t=setTimeout(()=>{api('/api/search?q='+encodeURIComponent(query.trim()))
    .then(r=>r.ok&&setResults(r.data.results||[]));},250);
   return ()=>clearTimeout(t);},[query]);
- async function openNotes(){setNotesOpen(v=>!v);
-  if(!notesOpen){await api('/api/notifications',{method:'POST',body:'{}'});
-   setUnread(0);setNotes(ns=>ns.map(n=>({...n,read:true})));}}
+ function openNotes(){setNotesOpen(v=>!v);}
+ async function markRead(n:any){if(n.read)return;
+  setNotes(ns=>ns.map(x=>x.id===n.id?{...x,read:true}:x));
+  setUnread(u=>Math.max(0,u-1));
+  await api('/api/notifications',{method:'POST',body:JSON.stringify({id:n.id})});}
+ const kindLabel=(k:string)=>({withdrawal:'Withdrawal',application:'Application',
+  refund:'Refund'} as any)[k]||'Update';
  const searchBox=(cls:string)=>(<div className="searchWrap">
    <span className="searchIcon"><Icon d={SEARCH} size={17}/></span>
    <input className={'inp searchField '+cls} placeholder="Search payments, customers, references"
@@ -79,9 +90,24 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
    <div className="notesHead"><h4>Notifications</h4>
    <button type="button" className="iconBtn" aria-label="Close notifications"
     onClick={()=>setNotesOpen(false)}>✕</button></div>
-   {notes.length?notes.slice(0,12).map(n=>(<div key={n.id} className="noteRow">
+   {admin&&counts&&counts.total>0&&<div className="noteSummary">
+     {counts.withdrawals>0&&<Link href="/admin/payouts" onClick={()=>setNotesOpen(false)}>
+       {counts.withdrawals} withdrawal{counts.withdrawals===1?'':'s'} pending</Link>}
+     {counts.applications>0&&<Link href="/admin/applications" onClick={()=>setNotesOpen(false)}>
+       {counts.applications} application{counts.applications===1?'':'s'} pending</Link>}
+     {counts.refunds>0&&<Link href="/admin/refunds" onClick={()=>setNotesOpen(false)}>
+       {counts.refunds} refund{counts.refunds===1?'':'s'} pending</Link>}
+    </div>}
+   {notes.length?notes.slice(0,12).map(n=>{const inner=(<>
+     <span className="noteTop"><span className={'noteKind noteKind-'+(n.kind||'update')}>
+       {kindLabel(n.kind)}</span>{!n.read&&<span className="noteUnread"/>}</span>
      <b>{n.title}</b><p className="muted">{n.body}</p>
-     <small className="muted">{new Date(n.at).toLocaleString()}</small></div>))
+     <small className="muted">{new Date(n.at).toLocaleString()}</small></>);
+    return n.href
+     ?<Link key={n.id} href={n.href} className={'noteRow noteLink'+(n.read?'':' noteNew')}
+       onClick={()=>{markRead(n);setNotesOpen(false);}}>{inner}</Link>
+     :<div key={n.id} className={'noteRow'+(n.read?'':' noteNew')}
+       onClick={()=>markRead(n)}>{inner}</div>;})
     :<p className="muted">No notifications yet.</p>}
   </div>);
  const isActive=(href:string)=>pathname===href||
@@ -113,7 +139,8 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
       {hrefs.map(h=>links.find(([x])=>x===h)).filter(Boolean).map((l:any)=>(
        <Link key={l[0]} href={l[0]} title={l[1]} aria-current={isActive(l[0])?'page':undefined}
         className={'sideLink'+(isActive(l[0])?' sideOn':'')}>
-        <Icon d={ICONS[l[0]]||MORE} size={19}/><span>{l[1]}</span></Link>))}
+        <Icon d={ICONS[l[0]]||MORE} size={19}/><span>{l[1]}</span>
+        {navBadge(l[0])>0&&<span className="navBadge">{navBadge(l[0])>9?'9+':navBadge(l[0])}</span>}</Link>))}
      </div>))}
    </nav>
    <div className="sideUser">
@@ -132,7 +159,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
     <button type="button" className="iconBtn" aria-label="Search"
      onClick={()=>setSearchOpen(v=>!v)}><Icon d={SEARCH} size={20}/></button>
     <button type="button" className="iconBtn" aria-label="Notifications" onClick={openNotes}>
-     <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
+     <Icon d={BELL} size={20}/>{badge>0&&<span className="noteDot">{badge>9?'9+':badge}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar"
      aria-label="Profile">IP</Link>
    </div>
@@ -145,7 +172,7 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
     {searchBox('searchInp')}
     {!admin&&modeLabel&&<span className={modeCls}>{modeLabel}</span>}
     <button type="button" className="iconBtn bellBtn" aria-label="Notifications" onClick={openNotes}>
-     <Icon d={BELL} size={20}/>{unread>0&&<span className="noteDot">{unread>9?'9+':unread}</span>}</button>
+     <Icon d={BELL} size={20}/>{badge>0&&<span className="noteDot">{badge>9?'9+':badge}</span>}</button>
     <Link href={admin?'/admin/settings':'/dashboard/settings'} className="avatar" aria-label="Profile">IP</Link>
    </div>
    {children}</main>
@@ -162,7 +189,9 @@ export function Shell({title,sub,links,children,admin}:{title:string;sub?:string
    {bottom.map(([href,label])=>(
     <Link key={href} href={href} className={isActive(href)?'bottomOn':''}
      onClick={()=>setMoreOpen(false)}>
-     <Icon d={ICONS[href]||MORE} size={21}/><span>{label}</span></Link>))}
+     <span className="bottomIcon"><Icon d={ICONS[href]||MORE} size={21}/>
+     {navBadge(href)>0&&<span className="noteDot">{navBadge(href)>9?'9+':navBadge(href)}</span>}</span>
+     <span>{label}</span></Link>))}
    <button type="button" className={moreOpen?'bottomOn':''}
     onClick={()=>setMoreOpen(v=>!v)} aria-expanded={moreOpen}>
     <Icon d={MORE} size={21}/><span>More</span></button>

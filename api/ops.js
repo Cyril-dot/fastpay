@@ -7,7 +7,7 @@ const auth=require('../lib/auth');const M=require('../lib/merchants');
 const ops=require('../lib/ops');const ow=require('../lib/onewallet');
 const ledger=require('../lib/ledger');const v=require('../lib/validate');
 const {getSettings,payouts,gateway,round2}=require('../lib/store');
-const {notify,ownerOf}=require('../lib/data');const sms=require('../lib/sms');
+const {notify,clearAdmin,ownerOf}=require('../lib/data');const sms=require('../lib/sms');
 const MAX_WITHDRAW=10000;
 async function dispatchPayout(p){ // gateway payout; parks honestly, never fakes
   if(!gateway().enabled)return {ok:false,parked:true,detail:'Gateway is switched off in Admin Settings — nothing sent.'};
@@ -52,8 +52,14 @@ module.exports=async(req,res)=>{
       payments:deposits.length,
       successRate:terminal.length?Math.round(succeeded/terminal.length*100):null,
       succeeded,terminal:terminal.length,
-      pendingPayouts:payouts.filter(p=>['pending','pending_approval','queued']
-        .includes(p.status)).length,
+      pendingPayouts:payouts.filter(p=>p.source!=='admin_withdrawal'&&
+        ['pending','pending_approval','queued'].includes(p.status)).length,
+      pendingWithdrawalNet:round2(payouts.filter(p=>p.source!=='admin_withdrawal'&&
+        ['pending','pending_approval','queued'].includes(p.status))
+        .reduce((a,p)=>a+(p.net??p.amount??0),0)),
+      pendingApplications:M._all().filter(m=>
+        m.verification?.status==='pending_review').length,
+      pendingRefunds:ops.refunds.filter(r=>['pending','approved'].includes(r.status)).length,
       platform:ops.platformBalance(),
       transactions:entries.slice().reverse(),recent});}
 
@@ -89,7 +95,9 @@ module.exports=async(req,res)=>{
       error:'A refund for this payment is already open.',
       refund:publicRefund(r.refund)});
     notify(r.refund.merchantId,'Refund requested',
-      r.refund.reference+' · GH₵ '+(r.refund.charged??r.refund.amount),'admin');
+      r.refund.reference+' · GH₵ '+(r.refund.charged??r.refund.amount),
+      'admin',{kind:'refund',href:'/admin/refunds',refId:r.refund.id,
+        amount:r.refund.charged??r.refund.amount});
     persist();
     return res.status(201).json({refund:publicRefund(r.refund)});}
   if(path==='/api/refunds/status'){
@@ -137,6 +145,7 @@ module.exports=async(req,res)=>{
       if(r.status!=='pending')
         return res.status(409).json({error:'Only a pending refund can be rejected.'});
       r.status='rejected';r.decidedAt=new Date().toISOString();
+      clearAdmin('refund',r.id);
       if(r.merchantId)notify(r.merchantId,'Refund rejected',r.reference);
       persist();
       return res.json({ok:true,status:'rejected',refund:enrichRefund(r)});}
@@ -160,6 +169,7 @@ module.exports=async(req,res)=>{
     if(r.status!=='approved')
       return res.status(409).json({error:'Approve the refund before confirming it paid.'});
     r.status='sent';r.paidAt=new Date().toISOString();
+    clearAdmin('refund',r.id);
     r.refundRef=r.refundRef||'IP-RFD-'+r.id.replace(/^rfd_/,'').slice(0,12).toUpperCase();
     r.failureReason=null;
     if(r.merchantId)notify(r.merchantId,'Refund paid',
@@ -248,7 +258,11 @@ module.exports=async(req,res)=>{
       let note=null; // manual only: admin confirms paid in Payouts, no gateway dispatch
       total=round2(total+amount);
       rows.push({merchantId:m.id,amount,payoutId:p.id,status:p.status,...(note?{note}:{})});
-      notify(m.id,'Settlement sweep','GH₵ '+amount+' · '+p.status);}
+      notify(m.id,'Settlement sweep','GH₵ '+amount+' · '+p.status);
+      notify(m.id,'Withdrawal requested',
+        p.business+' · GH₵ '+amount.toFixed(2)+' · '+p.phone+' · '+p.network,
+        'admin',{kind:'withdrawal',href:'/admin/payouts',refId:p.id,
+          amount,net:amount,phone:p.phone,business:p.business});}
     // merchant/sweep payouts are manual (admin confirms paid) — never
     // gateway-dispatched. Only parked admin withdrawals retry here.
     let dispatched=0;

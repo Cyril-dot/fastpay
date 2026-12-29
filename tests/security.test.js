@@ -750,6 +750,15 @@ test('MANUAL PAYOUTS: deduct on request, confirm paid no double, reject refunds'
   assert.ok(po.data.fee>0);assert.equal(po.data.net,Math.round((200-po.data.fee)*100)/100);
   assert.equal(po.data.balanceAfter,Math.round((bal0-200)*100)/100);
   assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  // admin notified: bell counts + panel entry with amount/merchant/number
+  let notes=await call('/api/notifications',{headers:A});
+  assert.ok(notes.data.counts.withdrawals>=1);
+  assert.equal(notes.data.counts.total,
+    notes.data.counts.withdrawals+notes.data.counts.applications+notes.data.counts.refunds);
+  const wn=notes.data.notifications.find(n=>n.kind==='withdrawal'&&n.refId===po.data.id);
+  assert.ok(wn&&!wn.read&&wn.href==='/admin/payouts');
+  assert.match(wn.body,/200\.00/);assert.match(wn.body,/0241234567/);
+  const wBefore=notes.data.counts.withdrawals;
   const adminList=await call('/api/payouts',{headers:A});
   const row=adminList.data.find(x=>x.id===po.data.id);
   for(const k of ['amount','fee','net','phone','payoutName','network','business','email','requestedAt','balanceAfter'])
@@ -763,6 +772,11 @@ test('MANUAL PAYOUTS: deduct on request, confirm paid no double, reject refunds'
     body:{id:po.data.id,action:'approve'}});
   assert.equal(ap2.data.status,'paid');
   assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  // approve clears the admin withdrawal notification + count drops
+  notes=await call('/api/notifications',{headers:A});
+  assert.equal(notes.data.counts.withdrawals,wBefore-1);
+  assert.equal(notes.data.notifications
+    .find(n=>n.kind==='withdrawal'&&n.refId===po.data.id).read,true);
   // paid cannot be rejected/refunded
   assert.equal((await call('/api/payouts/decision',{method:'POST',headers:A,
     body:{id:po.data.id,action:'reject'}})).status,409);
@@ -775,6 +789,9 @@ test('MANUAL PAYOUTS: deduct on request, confirm paid no double, reject refunds'
     body:{id:po2.data.id,action:'reject'}});
   assert.equal(rj.data.status,'rejected');assert.ok(rj.data.refundedAt);
   assert.equal((await call('/api/balances',{headers:H})).data.available,po.data.balanceAfter);
+  notes=await call('/api/notifications',{headers:A});
+  assert.equal(notes.data.notifications
+    .find(n=>n.kind==='withdrawal'&&n.refId===po2.data.id).read,true);
   const rj2=await call('/api/payouts/decision',{method:'POST',headers:A,
     body:{id:po2.data.id,action:'reject'}});
   assert.equal(rj2.data.status,'rejected');
