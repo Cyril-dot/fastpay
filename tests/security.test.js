@@ -433,25 +433,55 @@ test('GATEWAY ADMIN: per-gateway list/key/toggle, Ed25519 no webhook secret, unk
   assert.equal(g2.data.gateways[0].webhookSecret,undefined);
   secrets._reset();
 });
-test('REFUNDS: match ref+phone, duplicate, claim+lease, parked then sent once',async()=>{
+test('REFUNDS: public request, match, duplicate, approve debit once, manual confirm',async()=>{
   const A={'x-admin-token':token},H={'x-merchant-token':appMt};
   ledger.creditDeposit({reference:'OPS-REF-1',amount:200,phone:'0241234572',
     network:'MTN',merchantId:appMid}); // 2% gateway commission -> net 196
+  // mismatch leaks nothing (wrong phone, unknown reference: same 404)
   assert.equal((await call('/api/refunds/request',{method:'POST',
-    body:{reference:'OPS-REF-1',phone:'0249999999'}})).status,404); // wrong phone
+    body:{reference:'OPS-REF-1',phone:'0249999999',amount:200,reason:'Other'}})).status,404);
+  assert.equal((await call('/api/refunds/request',{method:'POST',
+    body:{reference:'NOPE-REF',phone:'0241234572',amount:200,reason:'Other'}})).status,404);
+  // amount above paid + bad email refused before any row is created
+  assert.equal((await call('/api/refunds/request',{method:'POST',
+    body:{reference:'OPS-REF-1',phone:'0241234572',amount:200.01,reason:'Other'}})).status,400);
+  assert.equal((await call('/api/refunds/request',{method:'POST',
+    body:{reference:'OPS-REF-1',phone:'0241234572',amount:50,reason:'Other',email:'bad'}})).status,400);
   const r=await call('/api/refunds/request',{method:'POST',
-    body:{reference:'OPS-REF-1',phone:'0241234572',reason:'wrong item'}});
-  assert.equal(r.status,201);assert.equal(r.data.refund.amount,196);
+    body:{reference:'OPS-REF-1',phone:'0241234572',amount:200,
+      reason:'Service not received',details:'Order never arrived',
+      email:'Payer@Example.com'}});
+  assert.equal(r.status,201);assert.equal(r.data.refund.amount,200);
+  assert.equal(r.data.refund.status,'pending');assert.ok(r.data.refund.id);
+  assert.equal(r.data.refund.merchantId,undefined); // public shape only
+  // duplicate open refund blocked, same ID handed back after match
   const dup=await call('/api/refunds/request',{method:'POST',
-    body:{reference:'OPS-REF-1',phone:'0241234572'}});
-  assert.equal(dup.data.alreadyRequested,true);assert.equal(dup.data.refund.id,r.data.refund.id);
+    body:{reference:'OPS-REF-1',phone:'0241234572',amount:200,reason:'Other'}});
+  assert.equal(dup.status,409);assert.equal(dup.data.alreadyRequested,true);
+  assert.equal(dup.data.refund.id,r.data.refund.id);
+  // status check: ID + paying phone only
+  const st=await call('/api/refunds/status',{method:'POST',
+    body:{id:r.data.refund.id,phone:'0241234572'}});
+  assert.equal(st.status,200);assert.equal(st.data.refund.status,'pending');
+  assert.equal((await call('/api/refunds/status',{method:'POST',
+    body:{id:r.data.refund.id,phone:'0249999999'}})).status,404);
+  assert.equal((await call('/api/refunds/status',{method:'POST',
+    body:{id:'rfd_nope',phone:'0241234572'}})).status,404);
   assert.equal((await call('/api/refunds')).status,401);
-  assert.ok((await call('/api/refunds',{headers:A})).data.refunds.some(x=>x.id===r.data.refund.id));
+  const adminRows=(await call('/api/refunds',{headers:A})).data.refunds;
+  const row=adminRows.find(x=>x.id===r.data.refund.id);
+  assert.ok(row);assert.equal(row.amount,196); // merchant net debit
+  assert.equal(row.charged,200);assert.equal(row.reason,'Service not received');
+  assert.equal(row.details,'Order never arrived');
+  assert.equal(row.email,'payer@example.com');assert.equal(row.network,'MTN');
+  assert.ok(row.business); // merchant business shown to admin
   assert.ok((await call('/api/refunds',{headers:H})).data.refunds.every(x=>x.merchantId===appMid));
-  // reject path (admin-created)
+  // reject path (admin-created, partial amount)
   ledger.creditDeposit({reference:'OPS-REF-2',amount:100,phone:'0241234573',merchantId:appMid});
-  const r2=await call('/api/refunds',{method:'POST',headers:A,body:{reference:'OPS-REF-2'}});
-  assert.equal(r2.status,201);
+  const r2=await call('/api/refunds',{method:'POST',headers:A,
+    body:{reference:'OPS-REF-2',amount:40,reason:'Wrong amount'}});
+  assert.equal(r2.status,201);assert.equal(r2.data.refund.charged,40);
+  assert.equal(r2.data.refund.amount,39.2); // proportional net
   assert.equal((await call('/api/refunds/decision',{method:'POST',headers:H,
     body:{id:r2.data.refund.id,action:'reject'}})).status,401);
   const rej=await call('/api/refunds/decision',{method:'POST',headers:A,
@@ -459,29 +489,36 @@ test('REFUNDS: match ref+phone, duplicate, claim+lease, parked then sent once',a
   assert.equal(rej.data.refund.status,'rejected');
   assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
     body:{id:r2.data.refund.id,action:'reject'}})).status,409);
-  // approve with gateway unconfigured: parked approved, never faked sent
-  const parked=await call('/api/refunds/decision',{method:'POST',headers:A,
-    body:{id:r.data.refund.id,action:'approve'}});
-  assert.equal(parked.data.ok,false);assert.equal(parked.data.status,'approved');
-  assert.match(parked.data.message,/not configured/);
-  // send lease blocks immediate retry (double-send guard)
+  // confirm before approve refused
   assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
-    body:{id:r.data.refund.id,action:'approve'}})).status,409);
-  // lease expired + gateway configured (mocked): sent once, ledger debited
-  ops.refunds.find(x=>x.id===r.data.refund.id).sendStartedAt=new Date(Date.now()-6*60000).toISOString();
-  secrets.set({providerApiKey:'ok_live_'+'a'.repeat(24)});
-  const realFetch=global.fetch,bal0=ledger.balance();
-  global.fetch=(url,o)=>String(url).includes('onenwallet.com')
-    ?Promise.resolve({ok:true,status:200,json:async()=>({id:'po_rfd1',net_minor:19600,status:'processing'})})
-    :realFetch(url,o);
-  try{
-    const sent=await call('/api/refunds/decision',{method:'POST',headers:A,
-      body:{id:r.data.refund.id,action:'approve'}});
-    assert.equal(sent.data.status,'sent');assert.ok(sent.data.refund.refundRef);
-    assert.equal(ledger.balance(),Math.round((bal0-196)*100)/100);
-    assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
-      body:{id:r.data.refund.id,action:'approve'}})).status,409); // no second send
-  }finally{global.fetch=realFetch;secrets._reset();}
+    body:{id:r.data.refund.id,action:'confirm_paid'}})).status,409);
+  // approve debits merchant net exactly once, no gateway dispatch
+  const bal0=ledger.balance();
+  const ap=await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'approve'}});
+  assert.equal(ap.data.status,'approved');
+  assert.equal(ledger.balance(),Math.round((bal0-196)*100)/100);
+  assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'approve'}})).status,409); // no second debit
+  assert.equal(ledger.balance(),Math.round((bal0-196)*100)/100);
+  assert.equal((await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'reject'}})).status,409); // approved cannot reject
+  const st2=await call('/api/refunds/status',{method:'POST',
+    body:{id:r.data.refund.id,phone:'+233241234572'}});
+  assert.equal(st2.data.refund.status,'approved');
+  // manual confirm paid: sent, refund ref, still no second debit, idempotent
+  const sent=await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'confirm_paid'}});
+  assert.equal(sent.data.status,'sent');assert.ok(sent.data.refund.refundRef);
+  assert.ok(sent.data.refund.paidAt);
+  assert.equal(ledger.balance(),Math.round((bal0-196)*100)/100);
+  const again=await call('/api/refunds/decision',{method:'POST',headers:A,
+    body:{id:r.data.refund.id,action:'confirm_paid'}});
+  assert.equal(again.data.alreadyPaid,true);
+  assert.equal(ledger.balance(),Math.round((bal0-196)*100)/100);
+  // fully refunded payment cannot be refunded again
+  assert.equal((await call('/api/refunds/request',{method:'POST',
+    body:{reference:'OPS-REF-1',phone:'0241234572',amount:1,reason:'Other'}})).status,400);
 });
 test('STUCK: 15min+ non-terminal + manual review, recheck credits once',async()=>{
   const A={'x-admin-token':token};

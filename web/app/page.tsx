@@ -18,7 +18,7 @@ export default function Home(){
   <header className="siteHeader"><div className="wrap headerIn">
    <Logo/>
    <nav className="navCenter"><a href="#products">Products</a>
-    <Link href="/docs">Developers</Link><a href="#pricing">Pricing</a></nav>
+    <Link href="/docs">Developers</Link><a href="#pricing">Pricing</a><Link href="/refunds">Refunds</Link></nav>
    <div className="headerActions"><Link className="signin" href="/login">Sign in</Link>
     <Link className="btn btnSm" href="/signup">Create account</Link></div>
   </div></header>
@@ -95,6 +95,7 @@ export default function Home(){
    <div className="cols">
     <div><b>Products</b><Link href="/pay">Payment links</Link><Link href="/dashboard/payouts">Payouts</Link><Link href="/docs">API</Link></div>
     <div><b>Company</b><Link href="/signup">Create account</Link><Link href="/login">Sign in</Link><Link href="/admin/login">Admin</Link></div>
+    <div><b>Support</b><Link href="/refunds">Request a refund</Link><Link href="/refunds">Check refund status</Link></div>
     <div><b>Developers</b><Link href="/docs">Documentation</Link><Link href="/dashboard/developers">API keys</Link></div>
     <div><b>Networks</b><a>MTN MoMo</a><a>Telecel Cash</a><a>AirtelTigo Money</a></div>
    </div>

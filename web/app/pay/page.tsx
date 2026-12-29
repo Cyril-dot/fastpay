@@ -1,6 +1,7 @@
 'use client';
 import {Suspense,useEffect,useRef,useState} from 'react';
 import {useSearchParams} from 'next/navigation';
+import Link from 'next/link';
 import {Logo,Card,NetworkBadge} from '@/components/ui';
 import {api} from '@/lib/api';
 const NETS=[['MTN','MTN MoMo'],['Telecel','Telecel Cash'],['AirtelTigo','AirtelTigo Money']];
@@ -123,6 +124,7 @@ function PayInner(){
     <h2>Payment successful</h2>
     <p>Paid</p>
     {rows}
+    <p className="payChecking"><Link href="/refunds">Need a refund?</Link></p>
    </div>}
    {stage==='failed'&&<div className="payState">
     <div className="payIcon bad">✕</div>

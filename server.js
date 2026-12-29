@@ -26,7 +26,7 @@ const routes={
   '/api/applications':require('./api/merchants'),'/api/admin/applications':require('./api/merchants'),
   '/api/applications/decision':require('./api/merchants'),'/api/gateways':require('./api/gateways'),
   '/api/refunds':require('./api/ops'),'/api/refunds/request':require('./api/ops'),
-  '/api/refunds/decision':require('./api/ops'),'/api/stuck':require('./api/ops'),
+  '/api/refunds/decision':require('./api/ops'),'/api/refunds/status':require('./api/ops'),'/api/stuck':require('./api/ops'),
   '/api/stuck/recheck':require('./api/ops'),'/api/settlements':require('./api/ops'),
   '/api/sweep-log':require('./api/ops'),'/api/sweep/run':require('./api/ops'),
   '/api/withdraw':require('./api/ops'),'/api/admin/withdraw':require('./api/ops'),

@@ -57,60 +57,115 @@ module.exports=async(req,res)=>{
       platform:ops.platformBalance(),
       transactions:entries.slice().reverse(),recent});}
 
-  /* ---- refunds ---- */
+  /* ---- refunds: public request -> admin approve (debit merchant
+     once) -> admin manually pays payer -> Confirm refund paid ---- */
+  const persist=()=>{try{require('../lib/db').persist().catch(()=>{});}catch{}};
+  const publicRefund=r=>({id:r.id,status:r.status,reference:r.reference,
+    amount:r.charged??r.amount,createdAt:r.createdAt,decidedAt:r.decidedAt||null,
+    paidAt:r.paidAt||null});
+  const enrichRefund=r=>{const m=r.merchantId?M.byId(r.merchantId):null;
+    return {...r,business:m?.businessName||'',merchantEmail:m?.email||''};};
   if(path==='/api/refunds/request'){
     if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-    if(!b.reference||ops.last9(b.phone).length<9)
-      return res.status(400).json({error:'payment reference and the number you paid with are required'});
-    const r=ops.createRefund({reference:String(b.reference),phone:b.phone,reason:b.reason});
-    if(r.error)return res.status(404).json({error:'We could not match that reference and number to a successful payment. Check both and try again.'});
-    if(r.duplicate)return res.json({refund:{id:r.refund.id,status:r.refund.status},alreadyRequested:true});
-    notify(r.refund.merchantId,'Refund requested',r.refund.reference+' · GH₵ '+r.refund.amount,'admin');
-    return res.status(201).json({refund:{id:r.refund.id,status:'pending',amount:r.refund.amount}});}
+    const reference=String(b.reference||'').trim();
+    const phone=v.phone(String(b.phone||'').trim());
+    if(!reference||!phone)
+      return res.status(400).json({error:'Payment reference and a valid Ghana MoMo number are required.'});
+    const amount=v.amount(b.amount);
+    if(!amount)return res.status(400).json({error:'Enter the amount you paid (GH₵).'});
+    const reason=String(b.reason||'').trim();
+    if(!reason)return res.status(400).json({error:'Choose a reason.'});
+    const email=String(b.email||'').trim().toLowerCase();
+    if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      return res.status(400).json({error:'Enter a valid contact email, or leave it blank.'});
+    const r=ops.createRefund({reference,phone,amount,reason,
+      details:b.details,email,source:'public'});
+    if(r.error==='not_matched')
+      return res.status(404).json({error:'We could not match that reference and number to a successful payment. Check both and try again.'});
+    if(r.error==='amount_exceeds')
+      return res.status(400).json({error:'Refund amount cannot be more than the amount paid.'});
+    if(r.error)return res.status(400).json({error:'Check the amount and try again.'});
+    if(r.duplicate)return res.status(409).json({alreadyRequested:true,
+      error:'A refund for this payment is already open.',
+      refund:publicRefund(r.refund)});
+    notify(r.refund.merchantId,'Refund requested',
+      r.refund.reference+' · GH₵ '+(r.refund.charged??r.refund.amount),'admin');
+    persist();
+    return res.status(201).json({refund:publicRefund(r.refund)});}
+  if(path==='/api/refunds/status'){
+    if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+    const id=String(b.id||b.refundId||'').trim();
+    const phone=v.phone(String(b.phone||'').trim());
+    if(!id||!phone)
+      return res.status(400).json({error:'Refund ID and the number you paid with are required.'});
+    const r=ops.refunds.find(x=>x.id===id);
+    // Same answer for unknown ID and wrong phone: leak nothing.
+    if(!r||ops.last9(r.phone)!==ops.last9(phone))
+      return res.status(404).json({error:'We could not match that refund ID and number.'});
+    return res.json({refund:publicRefund(r)});}
   if(path==='/api/refunds'){
     if(req.method==='GET'){
       if(admin){let rows=ops.refunds;
         if(req.query?.status)rows=rows.filter(r=>r.status===req.query.status);
-        return res.json({refunds:rows});}
-      if(merchant)return res.json({refunds:ops.refunds.filter(r=>r.merchantId===merchant.id)});
+        return res.json({refunds:rows.map(enrichRefund)});}
+      if(merchant)return res.json({refunds:ops.refunds
+        .filter(r=>r.merchantId===merchant.id).map(enrichRefund)});
       return res.status(401).json({error:'admin login required'});}
     if(req.method==='POST'){ // admin create against a credited deposit
       if(!admin)return res.status(401).json({error:'admin login required'});
       if(!b.reference)return res.status(400).json({error:'payment reference required'});
-      const r=ops.createRefund({reference:String(b.reference),reason:b.reason,admin:true});
+      const r=ops.createRefund({reference:String(b.reference).trim(),
+        reason:b.reason,details:b.details,amount:b.amount,admin:true,source:'admin'});
+      if(r.error==='amount_exceeds')
+        return res.status(400).json({error:'Refund amount cannot be more than the amount paid.'});
       if(r.error)return res.status(404).json({error:'no credited payment with that reference'});
-      if(r.duplicate)return res.json({refund:r.refund,alreadyRequested:true});
-      return res.status(201).json({refund:r.refund});}
+      if(r.duplicate)return res.status(409).json({alreadyRequested:true,
+        error:'A refund for this payment is already open.',refund:enrichRefund(r.refund)});
+      persist();
+      return res.status(201).json({refund:enrichRefund(r.refund)});}
     return res.status(405).json({error:'method not allowed'});}
   if(path==='/api/refunds/decision'){
     if(!admin)return res.status(401).json({error:'admin login required'});
     if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
-    if(!['approve','reject'].includes(b.action))
-      return res.status(400).json({error:'action must be approve or reject'});
+    const action={approve:'approve',reject:'reject',
+      confirm_paid:'confirm_paid',confirm:'confirm_paid',paid:'confirm_paid'}[b.action];
+    if(!action)
+      return res.status(400).json({error:'action must be approve, reject or confirm_paid'});
     const r=ops.refunds.find(x=>x.id===b.id);
     if(!r)return res.status(404).json({error:'refund not found'});
-    if(b.action==='reject'){
-      if(r.status!=='pending')return res.status(409).json({error:'refund is not awaiting a decision'});
+    if(action==='reject'){
+      if(r.status!=='pending')
+        return res.status(409).json({error:'Only a pending refund can be rejected.'});
       r.status='rejected';r.decidedAt=new Date().toISOString();
       if(r.merchantId)notify(r.merchantId,'Refund rejected',r.reference);
-      return res.json({refund:r});}
-    // approve: claim first (pending -> approved) + 5-min send lease,
-    // so a double-click / second admin can never send twice.
-    const leaseFresh=r.sendStartedAt&&Date.now()-new Date(r.sendStartedAt).getTime()<5*60*1000;
-    if(r.status==='approved'&&!r.refundRef&&leaseFresh)
-      return res.status(409).json({error:'A send for this refund started within the last 5 minutes — it may still be in flight. Check the gateway before trying again.',status:'approved'});
-    if(r.status!=='pending'&&!(r.status==='approved'&&!r.refundRef))
-      return res.status(409).json({error:'refund is not awaiting a decision'});
-    r.status='approved';r.decidedAt=new Date().toISOString();
-    r.sendStartedAt=new Date().toISOString();
-    const send=await dispatchPayout({amount:r.amount});
-    if(!send.ok){r.failureReason=send.detail;
-      return res.json({ok:false,status:'approved',refund:r,message:send.detail});}
-    r.status='sent';r.refundRef='IP-RFD-'+r.id.replace(/^rfd_/,'').slice(0,12).toUpperCase();
+      persist();
+      return res.json({ok:true,status:'rejected',refund:enrichRefund(r)});}
+    if(action==='approve'){
+      if(r.status!=='pending')
+        return res.status(409).json({error:'Refund is not awaiting a decision.'});
+      // Claim + debit merchant net once. Admin then pays the payer
+      // manually to the MoMo number on the card and confirms paid.
+      r.status='approved';r.decidedAt=new Date().toISOString();
+      r.failureReason=null;
+      ledger.debitRefund({refundId:r.id,reference:r.reference,
+        amount:r.amount,merchantId:r.merchantId});
+      if(r.merchantId)notify(r.merchantId,'Refund approved',
+        r.reference+' · GH₵ '+(r.charged??r.amount));
+      persist();
+      return res.json({ok:true,status:'approved',refund:enrichRefund(r),
+        message:'Approved. Pay the customer manually, then confirm refund paid.'});}
+    // confirm_paid: manual payer refund done, no second debit.
+    if(r.status==='sent')
+      return res.json({ok:true,status:'sent',refund:enrichRefund(r),alreadyPaid:true});
+    if(r.status!=='approved')
+      return res.status(409).json({error:'Approve the refund before confirming it paid.'});
+    r.status='sent';r.paidAt=new Date().toISOString();
+    r.refundRef=r.refundRef||'IP-RFD-'+r.id.replace(/^rfd_/,'').slice(0,12).toUpperCase();
     r.failureReason=null;
-    ledger.debitRefund({refundId:r.id,reference:r.reference,amount:r.amount,merchantId:r.merchantId});
-    if(r.merchantId)notify(r.merchantId,'Refund sent',r.reference+' · GH₵ '+r.amount);
-    return res.json({ok:true,status:'sent',refund:r});}
+    if(r.merchantId)notify(r.merchantId,'Refund paid',
+      r.reference+' · GH₵ '+(r.charged??r.amount));
+    persist();
+    return res.json({ok:true,status:'sent',refund:enrichRefund(r)});}
 
   /* ---- stuck payments ---- */
   if(path==='/api/stuck'){

@@ -107,14 +107,18 @@ https://fastpay-ohhb.onrender.com/api/webhook — Ed25519, no secret. Vercel fro
   (unknown gateway 400, never substituted); PUT /api/secrets {gateway:'onewallet',...};
   POST /api/gateways/test connection check. Disabled gateway blocks payment
   prompts and payout dispatch honestly (503 provider_disabled).
-- Refunds: POST /api/refunds/request {reference,phone,reason?} public, created
-  only when reference + paying phone match a credited deposit (amount = net
-  credited); duplicate live refund returns existing. GET /api/refunds admin
-  (?status=) / merchant own; POST /api/refunds admin create {reference};
-  POST /api/refunds/decision {id,action} admin — approve claims
-  pending->approved with 5-min send lease, sends via gateway payout, debits
-  merchant ledger once; unconfigured/disabled gateway parks at approved with
-  failureReason, never faked sent.
+- Refunds: public page /refunds. POST /api/refunds/request
+  {reference,phone,amount,reason,details?,email?} created only when
+  reference + paying phone match a credited deposit; amount = gross asked
+  (<= amount paid, cumulative), merchant debit = proportional net;
+  duplicate open refund 409 alreadyRequested. POST /api/refunds/status
+  {id,phone} public status (same 404 for unknown ID / wrong phone).
+  Both rate-limited 10/min. GET /api/refunds admin (?status=, full details
+  + merchant business) / merchant own; POST /api/refunds admin create.
+  POST /api/refunds/decision {id,action} admin — approve debits merchant
+  net once (pending->approved), admin pays payer manually to the MoMo
+  number on the card, confirm_paid marks sent (idempotent, no second
+  debit); reject pending only. Rows persist in the DB snapshot.
 - Stuck: payment attempts recorded on prompt; GET /api/stuck (admin) =
   non-terminal 15+ min or manual_review, with age + lastCreditedAt;
   POST /api/stuck/recheck {id|reference|intentId|all:true} re-queries gateway,
