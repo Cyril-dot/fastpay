@@ -50,7 +50,8 @@ module.exports=async(req,res)=>{
       const amount=Number(r.data.payment_details?.expected_credit??r.data.you_receive??((r.data.amount??att.amount)-(r.data.fee||0)));
       const merchantId=D.ownerOf(att.reference)||att.merchantId||null;
       credit=ledger.creditDeposit({reference:att.reference,amount,merchantId,
-        phone:att.phone,network:att.network});
+        phone:att.phone,network:att.network,gateway:'dutchapi',
+        commissionPct:att.commissionPct});
       try{require('../lib/db').persist().catch(()=>{});}catch{}
       ops.markAttempt({intentId:event.data.id},'succeeded');
       const inv=D.invoices.find(i=>i.ref===att.reference||
@@ -98,7 +99,8 @@ module.exports=async(req,res)=>{
     const attempt=ops.attempts.find(a=>a.reference===reference||a.intentId===event.data.intent_id);
     const merchantId=D.ownerOf(reference)||attempt?.merchantId||null;
     credit=ledger.creditDeposit({reference,amount,merchantId,
-      phone:event.data.phone||attempt?.phone,network:event.data.network||attempt?.network});
+      phone:event.data.phone||attempt?.phone,network:event.data.network||attempt?.network,
+      gateway:attempt?.gateway||'onewallet',commissionPct:attempt?.commissionPct});
     try{require('../lib/db').persist().catch(()=>{});}catch{}
     ops.markAttempt({reference},'succeeded');
     const inv=D.invoices.find(i=>i.ref===reference||reference.startsWith(i.ref+'-'));

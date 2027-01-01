@@ -40,7 +40,15 @@ export default function AdminSettings(){
   text:what+' failed — sign in as admin again.'});
  async function saveSettings(){
   setBusy('settings');setMsg(null);
-  const r=await api('/api/settings',{method:'PUT',body:JSON.stringify(s)});
+  // Only payout fields — sending whole stale settings overwrote a freshly
+  // saved gateway commission back to the old value.
+  const r=await api('/api/settings',{method:'PUT',body:JSON.stringify({
+   payoutMode:s!.payoutMode,settlement:s!.settlement,
+   instantEnabled:s!.instantEnabled,instantFeePct:s!.instantFeePct,
+   payinCommissionPct:s!.payinCommissionPct,
+   payoutCommissionPct:s!.payoutCommissionPct,
+   payoutFlatFee:s!.payoutFlatFee,minPayout:s!.minPayout,
+   autoApproveLimit:s!.autoApproveLimit})});
   setBusy('');
   if(r.ok){setS(r.data);setMsg({ok:true,text:'Settings saved to backend.'});}
   else fail('Save');
@@ -48,14 +56,12 @@ export default function AdminSettings(){
  async function saveMerchant(){
   if(!merchant.trim()){setMsg({ok:false,text:'Enter a merchant ID first.'});return;}
   setBusy('merchant');setMsg(null);
-  const all={...(s!.merchantCommissions||{})};
   const entry:any={};
   if(mc.depositPct)entry.depositPct=parseFloat(mc.depositPct);
   if(mc.withdrawalPct)entry.withdrawalPct=parseFloat(mc.withdrawalPct);
   if(mc.withdrawalFlatFee)entry.withdrawalFlatFee=parseFloat(mc.withdrawalFlatFee);
-  all[merchant.trim()]=entry;
   const r=await api('/api/settings',{method:'PUT',
-   body:JSON.stringify({merchantCommissions:all})});
+   body:JSON.stringify({merchantCommissions:{[merchant.trim()]:entry}})});
   setBusy('');
   if(r.ok){setS(r.data);setMerchant('');
    setMc({depositPct:'',withdrawalPct:'',withdrawalFlatFee:''});
@@ -64,13 +70,20 @@ export default function AdminSettings(){
  }
  async function removeMerchant(id:string){
   setBusy('rm-'+id);setMsg(null);
-  const all={...(s!.merchantCommissions||{})};delete all[id];
   const r=await api('/api/settings',{method:'PUT',
-   body:JSON.stringify({merchantCommissions:all})});
+   body:JSON.stringify({merchantCommissions:{[id]:null}})});
   setBusy('');
   if(r.ok){setS(r.data);
    setMsg({ok:true,text:id+' back on platform default commission.'});}
   else fail('Remove');
+ }
+ async function saveGatewayCard(id:string,name:string){
+  // One Save per card: typed commission + keys together. Bottom Save used
+  // to save keys only, silently dropping a typed commission.
+  if(gwPct[id]!==undefined&&gwPct[id]!==String(gwOf(id).commissionPct??'')){
+   await saveGateway(id,name,
+    {commissionPct:gwPct[id]===''?null:parseFloat(gwPct[id])});}
+  await saveSecrets();
  }
  async function saveSecrets(){
   setBusy('secrets');setMsg(null);
@@ -106,8 +119,13 @@ export default function AdminSettings(){
   const r=await api('/api/settings',{method:'PUT',body:JSON.stringify({
    ...(patch.enabled?{selectedGateway:id}:{}),gateways:{[id]:next}})});
   setBusy('');
-  if(r.ok){setS(r.data);setMsg({ok:true,text:next.enabled
-   ?name+' active':name+' OFF — nothing substituted.'});}
+  if(r.ok){setS(r.data);
+   setGwPct(prev=>{const n={...prev};delete n[id];return n;});
+   const savedPct=r.data.gateways?.[id]?.commissionPct;
+   setMsg({ok:true,text:patch.commissionPct!==undefined
+    ?name+' commission '+(savedPct==null?'platform default':savedPct+'%')
+      +' saved — applies to new merchant credits.'
+    :next.enabled?name+' active':name+' OFF — nothing substituted.'});}
   else fail('Gateway save');
  }
  async function testGateway(id:string){
@@ -192,8 +210,10 @@ export default function AdminSettings(){
    </div>
    <div className="setgrid" style={{marginTop:14}}>
     <label>Commission override (%)<input className="inp" type="number" step="0.1" min="0"
-     value={gwPct[id]||''} placeholder={gw.commissionPct==null?'Platform default':String(gw.commissionPct)}
-     onChange={e=>setGwPct({...gwPct,[id]:e.target.value})}/></label>
+     value={gwPct[id]??(gw.commissionPct==null?'':String(gw.commissionPct))}
+     placeholder={'Platform default '+s.payinCommissionPct+'%'}
+     onChange={e=>setGwPct({...gwPct,[id]:e.target.value})}/>
+     <small className="muted">Merchant override wins · blank = platform default</small></label>
    </div>
    <div className="saveBar">
     <button className="btn ghost" disabled={busy==='gateway-'+id}
@@ -216,7 +236,8 @@ export default function AdminSettings(){
     <div className="sysRow"><span>Webhook signing</span><span>{signing}</span></div>
    </div>
    <div className="saveBar">
-    <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>
+    <button className="btn" disabled={busy==='secrets'}
+     onClick={()=>saveGatewayCard(id,name)}>
      {busy==='secrets'?'Saving…':'Save'}</button>
    </div>
   </Card>);})}

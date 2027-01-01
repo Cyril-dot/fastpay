@@ -1004,3 +1004,47 @@ test('DUTCHAPI: toggle active, quote+prompt, confirm/webhook credit net once',as
       body:{selectedGateway:'onewallet',gateways:{onewallet:{enabled:true,commissionPct:2}}}});
     secrets._reset();}
 });
+
+test('COMMISSION: admin 5% saves, reloads, merchant credit fee 5 net 95',async()=>{
+  const A={'x-admin-token':token};
+  // Partial save: commission only, enabled/selected preserved.
+  let r=await call('/api/settings',{method:'PUT',headers:A,body:{
+    selectedGateway:'dutchapi',
+    gateways:{dutchapi:{enabled:true,commissionPct:10},
+      onewallet:{enabled:true,commissionPct:10}}}});
+  assert.equal(r.data.gateways.dutchapi.commissionPct,10);
+  r=await call('/api/settings',{method:'PUT',headers:A,
+    body:{gateways:{dutchapi:{commissionPct:5}}}});
+  assert.equal(r.data.gateways.dutchapi.commissionPct,5);
+  assert.equal(r.data.gateways.dutchapi.enabled,true); // not flipped off
+  assert.equal(r.data.gateways.onewallet.commissionPct,10); // untouched
+  const reload=await call('/api/settings',{headers:A});
+  assert.equal(reload.data.gateways.dutchapi.commissionPct,5); // reload shows 5
+  // GH100 credit on DutchAPI: fee exactly 5, net 95 — even after admin
+  // switches selected gateway back to One Wallet (10%) before confirm.
+  await call('/api/settings',{method:'PUT',headers:A,
+    body:{selectedGateway:'onewallet'}});
+  const credit=ledger.creditDeposit({reference:'COMM-5PCT-1',amount:100,
+    merchantId:'comm-merchant',gateway:'dutchapi',commissionPct:5,
+    phone:'0241234601',network:'MTN'});
+  assert.equal(credit.fee,5);assert.equal(credit.net,95);
+  assert.equal(credit.commissionPct,5);assert.equal(credit.gateway,'dutchapi');
+  // No snapshot: attempt gateway rate (5) beats selected gateway (10).
+  const credit2=ledger.creditDeposit({reference:'COMM-5PCT-2',amount:100,
+    merchantId:'comm-merchant',gateway:'dutchapi',
+    phone:'0241234601',network:'MTN'});
+  assert.equal(credit2.fee,5);assert.equal(credit2.net,95);
+  // Merchant override still wins over gateway.
+  await call('/api/settings',{method:'PUT',headers:A,
+    body:{merchantCommissions:{'comm-merchant':{depositPct:3}}}});
+  const credit3=ledger.creditDeposit({reference:'COMM-5PCT-3',amount:100,
+    merchantId:'comm-merchant',gateway:'dutchapi',
+    phone:'0241234601',network:'MTN'});
+  assert.equal(credit3.fee,3);assert.equal(credit3.net,97);
+  // Merchant merge: removing one keeps others; restore defaults.
+  await call('/api/settings',{method:'PUT',headers:A,
+    body:{merchantCommissions:{'comm-merchant':null},
+      gateways:{onewallet:{enabled:true,commissionPct:2},
+        dutchapi:{enabled:false,commissionPct:null}},
+      selectedGateway:'onewallet'}});
+});

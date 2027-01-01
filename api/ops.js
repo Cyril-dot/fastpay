@@ -212,7 +212,8 @@ module.exports=async(req,res)=>{
           :(r.data.merchant_amount??r.data.amount)/100;
         if(st==='succeeded'){
           const credit=ledger.creditDeposit({reference:ref,amount:amt,
-            merchantId:a.merchantId||ownerOf(ref),phone:a.phone,network:a.network});
+            merchantId:a.merchantId||ownerOf(ref),phone:a.phone,network:a.network,
+            gateway:a.gateway,commissionPct:a.commissionPct});
           ops.markAttempt({intentId:a.intentId},'succeeded');
           if(credit&&!credit.error)
             await sms.sendPaymentSms({reference:ref,amount:amt,

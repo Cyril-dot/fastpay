@@ -1,6 +1,6 @@
 const {getSettings,setSettings,GATEWAYS}=require('../lib/store');
 const auth=require('../lib/auth');const v=require('../lib/validate');const db=require('../lib/db');
-module.exports=(req,res)=>{
+module.exports=async(req,res)=>{
   if(req.method==='GET'){const s=getSettings();
     if(auth.isAdmin(req))return res.json(s);
     const {merchantCommissions,adminPayoutPhone,adminPayoutNetwork,sms,...pub}=s;return res.json(pub);} // per-merchant rates + admin MoMo admin-only
@@ -28,23 +28,43 @@ module.exports=(req,res)=>{
       for(const [id,g] of Object.entries(b.gateways).slice(0,20)){
         if(!GATEWAYS.includes(id))return res.status(400).json({error:'unknown gateway: '+id});
         if(!g||typeof g!=='object')continue;
-        patch.gateways[id]={enabled:g.enabled===true,
-          commissionPct:Number.isFinite(+g.commissionPct)&&g.commissionPct!==null&&g.commissionPct!==''
+        // Partial merge: omitted field keeps saved value. Saving only
+        // commissionPct must never flip enabled / reset the other gateway.
+        const cur=patch.gateways[id]||{};
+        patch.gateways[id]={
+          enabled:g.enabled===undefined?cur.enabled===true:g.enabled===true,
+          commissionPct:g.commissionPct===undefined?(cur.commissionPct??null)
+            :Number.isFinite(+g.commissionPct)&&g.commissionPct!==null&&g.commissionPct!==''
             ?Math.min(100,Math.max(0,+g.commissionPct)):null};}}
     for(const k of ['instantFeePct','payinCommissionPct','payoutCommissionPct'])
-      if(Number.isFinite(+b[k]))patch[k]=Math.min(100,Math.max(0,+b[k]));
+      if(b[k]!==undefined&&b[k]!==null&&b[k]!==''&&Number.isFinite(+b[k]))
+        patch[k]=Math.min(100,Math.max(0,+b[k]));
     for(const k of ['payoutFlatFee','minPayout','autoApproveLimit'])
-      if(Number.isFinite(+b[k]))patch[k]=Math.max(0,+b[k]);
+      if(b[k]!==undefined&&b[k]!==null&&b[k]!==''&&Number.isFinite(+b[k]))
+        patch[k]=Math.max(0,+b[k]);
     if(b.merchantCommissions&&typeof b.merchantCommissions==='object'){
-      patch.merchantCommissions={};
+      // Merge per merchant (null removes): a stale tab saving one merchant
+      // must never wipe/reset every other merchant override.
+      patch.merchantCommissions={...(getSettings().merchantCommissions||{})};
       for(const [m,c] of Object.entries(b.merchantCommissions).slice(0,200)){
-        if(!/^[A-Za-z0-9_-]{1,64}$/.test(m)||!c||typeof c!=='object')continue;
+        if(!/^[A-Za-z0-9_-]{1,64}$/.test(m))continue;
+        if(c===null){delete patch.merchantCommissions[m];continue;}
+        if(!c||typeof c!=='object')continue;
         const clean={};
         for(const k of ['depositPct','withdrawalPct'])
-          if(Number.isFinite(+c[k]))clean[k]=Math.min(100,Math.max(0,+c[k]));
-        if(Number.isFinite(+c.withdrawalFlatFee))clean.withdrawalFlatFee=Math.max(0,+c.withdrawalFlatFee);
+          if(c[k]!==undefined&&c[k]!==null&&c[k]!==''&&Number.isFinite(+c[k]))
+            clean[k]=Math.min(100,Math.max(0,+c[k]));
+        if(c.withdrawalFlatFee!==undefined&&c.withdrawalFlatFee!==null
+          &&c.withdrawalFlatFee!==''&&Number.isFinite(+c.withdrawalFlatFee))
+          clean.withdrawalFlatFee=Math.max(0,+c.withdrawalFlatFee);
         patch.merchantCommissions[m]=clean;}}
-    const out=setSettings(patch);db.persist().catch(()=>{});return res.json(out);
+    const out=setSettings(patch);
+    // Await DB save before claiming saved — a redeploy right after Save
+    // must not resurrect the old commission (e.g. 10% over new 5%).
+    const saved=await db.persist().catch(()=>false);
+    if(db.enabled&&saved===false)
+      return res.status(503).json({error:'Settings not saved to database — try again.'});
+    return res.json(out);
   }
   res.status(405).json({error:'method not allowed'});
 };

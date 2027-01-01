@@ -1,5 +1,5 @@
 // Deposit: One Wallet direct MoMo push. Server-side fee only; credit net once.
-const {payinFee,gateway,getSettings}=require('../lib/store');
+const {payinFee,payinPct,gateway,getSettings}=require('../lib/store');
 const ow=require('../lib/onewallet');const dutch=require('../lib/dutch');
 const ledger=require('../lib/ledger');
 const apikeys=require('../lib/apikeys');
@@ -38,7 +38,8 @@ async function creditConfirmed(d,intentId,fallbackMerchantId){
   const attempt=ops.attempts.find(a=>a.intentId===intentId||a.reference===reference);
   const merchantId=D.ownerOf(reference)||attempt?.merchantId||fallbackMerchantId||null;
   const credit=ledger.creditDeposit({reference,amount,merchantId,
-    phone:d.phone||attempt?.phone,network:d.network||attempt?.network});
+    phone:d.phone||attempt?.phone,network:d.network||attempt?.network,
+    gateway:attempt?.gateway,commissionPct:attempt?.commissionPct});
   ops.markAttempt({intentId,reference},'succeeded');
   const inv=D.invoices.find(i=>i.ref===reference||reference.startsWith(i.ref+'-'));
   if(inv)inv.status='paid';
@@ -153,7 +154,8 @@ module.exports=async(req,res)=>{
   const now=Date.now(),ph=(phoneHits.get(phone)||[]).filter(t=>now-t<60000);
   if(ph.length>=5)return res.status(429).json({error:'too many prompts to this number — wait a minute'});
   ph.push(now);phoneHits.set(phone,ph);
-  const fee=payinFee(amount,merchantId); // server-side only, client fee/net ignored
+  const commissionPct=payinPct(merchantId,selected);
+  const fee=payinFee(amount,merchantId,selected); // server-side only
   if(!gateway().enabled)
     return res.status(503).json({status:'provider_disabled',
       error:'Payments are temporarily unavailable — no prompt sent',amount,fee,
@@ -205,7 +207,7 @@ module.exports=async(req,res)=>{
       customerPays:Number(d.payment_details?.send_amount??amount),
       providerFee:d.fee??undefined,commissionDeducted:'immediately on credit'};
     if(merchantId)D.paymentOwners.set(payRef,merchantId);
-    ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,
+    ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,commissionPct,
       phone,network,gateway:'dutchapi',
       status:st==='otp_required'?'otp_required':'pending'});
     if(st==='succeeded')await creditConfirmed(
@@ -232,7 +234,7 @@ module.exports=async(req,res)=>{
     feeChargedToCustomer:d.fee_charged_to_customer/100,
     commissionDeducted:'immediately on credit'};
   if(merchantId)D.paymentOwners.set(payRef,merchantId);
-  ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,phone,network,gateway:'onewallet',
+  ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,commissionPct,phone,network,gateway:'onewallet',
     status:out.status==='otp_required'?'otp_required':'pending'});
   idem.set(idemKey,out);
   res.json(out);
