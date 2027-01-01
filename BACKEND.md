@@ -46,7 +46,7 @@ Per-merchant overrides live in `merchant_settings` (same fields, nullable — nu
 - POST /api/payouts             {amount, phone, network, name} MANUAL: deducts
                                 balance immediately, status pending, no gateway dispatch
 - GET  /api/payouts             payout list
-- POST /api/webhook             One Wallet callback, Ed25519-signed (no webhook secret)
+- POST /api/webhook             One Wallet Ed25519 / DutchAPI HMAC callback
 
 ## Env vars
 Render backend (key lines only): ADMIN_EMAIL, ADMIN_PASSWORD,

@@ -1,6 +1,6 @@
 // Deposit: One Wallet direct MoMo push. Server-side fee only; credit net once.
-const {payinFee,gateway}=require('../lib/store');
-const ow=require('../lib/onewallet');
+const {payinFee,gateway,getSettings}=require('../lib/store');
+const ow=require('../lib/onewallet');const dutch=require('../lib/dutch');
 const ledger=require('../lib/ledger');
 const apikeys=require('../lib/apikeys');
 const secrets=require('../lib/secrets');
@@ -9,14 +9,31 @@ const auth=require('../lib/auth');const crypto=require('crypto');
 const D=require('../lib/data');const M=require('../lib/merchants');const ops=require('../lib/ops');
 const sms=require('../lib/sms');
 const idem=new Map();const phoneHits=new Map();
+const provErr=(r,ref)=>{const pe=r.data&&r.data.error;
+  const code=(pe&&pe.code)||(typeof pe==='string'?pe:null)||r.data?.code||'provider_error';
+  const message=(pe&&pe.message)||r.data?.message||('Payment provider refused ('+r.status+') — no prompt sent.');
+  const retry=(pe&&pe.retry_after_seconds)??r.data?.retry_after_seconds;
+  console.log(JSON.stringify({tag:'[PAY]',event:'provider_error',reference:ref,
+    providerStatus:r.status,code,message:String(message).slice(0,200)}));
+  return {status:'provider_error',providerStatus:r.status,
+    error:{code,message,...(retry?{retry_after_seconds:retry}:{})}};};
+// DutchAPI status -> InstantPay status. completed only credits.
+const dutchStatus=d=>d?.code_required?'otp_required'
+  :d?.status==='completed'?'succeeded'
+  :['failed','cancelled','expired'].includes(d?.status)?d.status:'processing';
+// Wallet credit = expected_credit/you_receive, else amount minus Dutch fee.
+const dutchCredit=(d,attempt)=>Number(d?.payment_details?.expected_credit
+  ??d?.you_receive??((d?.amount??attempt?.amount)-(d?.fee||0)));
 const intentToken=id=>crypto.createHmac('sha256',auth.TOKEN_SECRET).update('intent:'+id).digest('base64url');
 const intentOk=(id,t)=>{try{return crypto.timingSafeEqual(Buffer.from(intentToken(id)),Buffer.from(String(t||'')));}catch{return false;}}; // Idempotency-Key/reference -> response (in-memory)
 // Credit a confirmed provider intent: merchant from link/invoice owner,
 // phone/network from the recorded attempt (provider intent has neither),
 // net once (ledger dedupes on reference), persist immediately.
 async function creditConfirmed(d,intentId,fallbackMerchantId){
-  const reference=d.reference;
-  const amount=(d.merchant_amount??d.amount)/100;
+  const attempt0=ops.attempts.find(a=>a.intentId===intentId);
+  const reference=d.reference||attempt0?.reference;
+  // DutchAPI amount = expected wallet credit (fee on top); One Wallet minor units.
+  const amount=d._creditAmount??((d.merchant_amount??d.amount)/100);
   if(!reference||!Number.isFinite(amount)||amount<=0)return null;
   const attempt=ops.attempts.find(a=>a.intentId===intentId||a.reference===reference);
   const merchantId=D.ownerOf(reference)||attempt?.merchantId||fallbackMerchantId||null;
@@ -42,7 +59,7 @@ module.exports=async(req,res)=>{
     keyRec=apikeys.verify(bearer);
     if(!keyRec)return res.status(401).json({error:{code:'invalid_credentials',
       message:'InstantPay key must look like ip_live_... or ip_test_...'}});
-    const pk=secrets.get('providerApiKey');
+    const pk=getSettings().selectedGateway==='onewallet'?secrets.get('providerApiKey'):'';
     if(pk.startsWith('ok_live_')&&keyRec.mode!=='live')
       return res.status(403).json({error:{code:'mode_mismatch',message:'Test key cannot use live provider'}});
     if(pk.startsWith('ok_test_')&&keyRec.mode!=='test')
@@ -55,6 +72,20 @@ module.exports=async(req,res)=>{
       return res.status(401).json({error:'intent token required'});
     if(!/^\d{4,8}$/.test(String(b.otp))||!v.reference(String(b.intentId).replace(/[^A-Za-z0-9_-]/g,'x')))
       return res.status(400).json({error:'invalid otp or intentId'});
+    const att=ops.attempts.find(a=>a.intentId===b.intentId);
+    if(att?.gateway==='dutchapi'){
+      let r;try{r=await dutch.submitCode(b.intentId,String(b.otp));}
+      catch(e){return res.status(503).json({error:{code:'provider_unreachable',
+        message:'Could not reach the payment provider — try again.'}});}
+      if(!r.ok)return res.status(r.status).json(provErr(r,att.reference));
+      const st=dutchStatus(r.data);
+      let credit=null;
+      if(st==='succeeded')credit=await creditConfirmed(
+        {...r.data,reference:att.reference,_creditAmount:dutchCredit(r.data,att)},
+        b.intentId,keyRec?.merchantId);
+      return res.json({status:st,intentId:b.intentId,reference:att.reference,
+        next_action:st==='otp_required'?{type:'submit_otp'}:undefined,
+        ...(credit?{credit:{net:credit.net??null,duplicate:!!credit.duplicate}}:{})});}
     const r=await ow.authorizeOtp(b.intentId,String(b.otp));
     if(r.ok&&r.data.status==='succeeded')await creditConfirmed(r.data,b.intentId,keyRec?.merchantId);
     return res.status(r.status).json(r.data);
@@ -63,6 +94,22 @@ module.exports=async(req,res)=>{
     if(!authed&&!intentOk(req.query?.intentId||b.intentId,req.query?.intentToken||b.intentToken))
       return res.status(401).json({error:'intent token required'});
     const intentId=req.query?.intentId||b.intentId;
+    const att=ops.attempts.find(a=>a.intentId===intentId);
+    if(att?.gateway==='dutchapi'){
+      let r;try{r=await dutch.getCollection(intentId);}
+      catch(e){return res.status(503).json({error:{code:'provider_unreachable',
+        message:'Could not reach the payment provider — try again.'}});}
+      if(!r.ok)return res.status(r.status).json(provErr(r,att.reference));
+      const st=dutchStatus(r.data);let credit=null;
+      if(st==='succeeded')credit=await creditConfirmed(
+        {...r.data,reference:att.reference,_creditAmount:dutchCredit(r.data,att)},
+        intentId,keyRec?.merchantId);
+      else if(['failed','cancelled','expired'].includes(st))
+        ops.markAttempt({intentId},st);
+      return res.json({status:st,intentId,reference:att.reference,
+        failure_reason:r.data.failure_reason||undefined,
+        next_action:st==='otp_required'?{type:'submit_otp'}:undefined,
+        ...(credit?{credit:{net:credit.net??null,duplicate:!!credit.duplicate}}:{})});}
     const r=await ow.getPayment(intentId);
     let credit=null;
     if(r.ok&&r.data.status==='succeeded')
@@ -75,9 +122,9 @@ module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
   const amount=v.amount(b.amount),phone=v.phone(b.phone),network=v.network(b.network||'MTN');
   if(!amount)return res.status(400).json({error:{code:'invalid_amount',message:'Invalid amount'}});
-  // One Wallet Ghana cap (docs Limits): single payment max GH₵5,000.
-  // No payin minimum in docs — GH₵1.00 is explicitly supported.
-  if(amount>5000)return res.status(400).json({error:{code:'amount_above_maximum',
+  const selected=getSettings().selectedGateway||'onewallet';
+  // One Wallet Ghana cap GH₵5,000. DutchAPI docs: no GHS per-transaction max.
+  if(selected==='onewallet'&&amount>5000)return res.status(400).json({error:{code:'amount_above_maximum',
     message:'Maximum single payment is GH₵5,000.00 — split it.'}});
   if(!phone)return res.status(400).json({error:'invalid Ghana MoMo phone number'});
   if(!network)return res.status(400).json({error:'network must be MTN, Telecel or AirtelTigo'});
@@ -105,27 +152,59 @@ module.exports=async(req,res)=>{
     return res.status(503).json({status:'provider_disabled',
       error:'Payments are temporarily unavailable — no prompt sent',amount,fee,
       net:Math.round((amount-fee)*100)/100});
-  if(!ow.configured())
+  const configured=selected==='dutchapi'?dutch.configured():ow.configured();
+  if(!configured)
     return res.status(503).json({status:'provider_not_configured',
       error:'Payments are not live yet — no prompt sent',
       amount,fee,net:Math.round((amount-fee)*100)/100,commissionDeducted:'immediately on credit'});
+  // DutchAPI Ghana collects MTN + AirtelTigo only (docs) — honest, no prompt.
+  if(selected==='dutchapi'&&network==='TELECEL')
+    return res.status(422).json({status:'provider_error',error:{
+      code:'network_not_supported',
+      message:'Telecel is not supported for this payment — use MTN or AirtelTigo. No prompt sent.'}});
+  if(selected==='dutchapi'){ // live quote first (docs), exact error, no prompt
+    let q;try{q=await dutch.quote({amount});}
+    catch(e){return res.status(503).json({status:'provider_unreachable',
+      error:{code:'provider_unreachable',
+      message:'Could not reach the payment provider — no prompt sent. Try again.'}});}
+    if(!q.ok)return res.status(q.status).json(provErr(q,payRef));}
   let r;
-  try{r=await ow.createPayment({amountMinor:Math.round(amount*100),
+  try{r=selected==='dutchapi'
+    ?await dutch.createCollection({amount,phone,network,reference:payRef,
+      description:'InstantPay deposit '+payRef})
+    :await ow.createPayment({amountMinor:Math.round(amount*100),
     network,phone,reference:payRef,description:'InstantPay deposit '+payRef});}
   catch(e){console.log(JSON.stringify({tag:'[PAY]',event:'provider_unreachable',
     reference:payRef,error:String(e&&e.message||e).slice(0,200)}));
     return res.status(503).json({status:'provider_unreachable',error:{code:'provider_unreachable',
       message:'Could not reach the payment provider — no prompt sent. Try again.'}});}
-  if(!r.ok){ // Surface the exact provider code+message; never silent.
-    const pe=r.data&&r.data.error;
-    const code=(pe&&pe.code)||r.data?.code||'provider_error';
-    const message=(pe&&pe.message)||r.data?.message||('Payment provider refused ('+r.status+') — no prompt sent.');
-    const retry=(pe&&pe.retry_after_seconds)??r.data?.retry_after_seconds;
-    console.log(JSON.stringify({tag:'[PAY]',event:'provider_error',reference:payRef,
-      providerStatus:r.status,code,message:String(message).slice(0,200)}));
-    return res.status(r.status).json({status:'provider_error',providerStatus:r.status,
-      error:{code,message,...(retry?{retry_after_seconds:retry}:{})}});}
+  if(!r.ok)return res.status(r.status).json(provErr(r,payRef));
   const d=r.data;
+  if(selected==='dutchapi'){
+    // Docs: processing = payer approves prompt; code_required = SMS code first.
+    // Anything else is never claimed as a prompt.
+    const st=dutchStatus(d);
+    if(!d.id||!['processing','otp_required','succeeded'].includes(st))
+      return res.status(502).json({status:'provider_error',error:{
+        code:'unexpected_provider_status',
+        message:'Payment provider returned an unexpected status ('+(d.status||'none')+') — no prompt sent. Try again.'}});
+    const out={status:st==='otp_required'?'otp_required'
+        :st==='succeeded'?'succeeded':'prompt_sent',
+      message:st==='otp_required'?'Enter the code sent to your phone.'
+        :st==='succeeded'?'Payment successful':'Approve the prompt on your phone.',
+      intentId:d.id,intentToken:intentToken(d.id),reference:payRef,
+      linkReference:linkOwner?ref:undefined,
+      nextAction:st==='otp_required'?{type:'submit_otp'}:undefined,
+      amount,fee,net:Math.round((amount-fee)*100)/100,
+      customerPays:Number(d.payment_details?.send_amount??amount),
+      providerFee:d.fee??undefined,commissionDeducted:'immediately on credit'};
+    if(merchantId)D.paymentOwners.set(payRef,merchantId);
+    ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,
+      phone,network,gateway:'dutchapi',
+      status:st==='otp_required'?'otp_required':'pending'});
+    if(st==='succeeded')await creditConfirmed(
+      {...d,reference:payRef,_creditAmount:dutchCredit(d,{amount})},d.id,merchantId);
+    idem.set(idemKey,out);return res.json(out);}
   // Branch on next_action exactly (docs Step 3): only await_prompt means a
   // prompt was sent. embedded/modal/redirect complete on checkout — claiming
   // "approve the prompt" there leaves the customer waiting for nothing.
@@ -147,7 +226,7 @@ module.exports=async(req,res)=>{
     feeChargedToCustomer:d.fee_charged_to_customer/100,
     commissionDeducted:'immediately on credit'};
   if(merchantId)D.paymentOwners.set(payRef,merchantId);
-  ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,phone,network,
+  ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,phone,network,gateway:'onewallet',
     status:out.status==='otp_required'?'otp_required':'pending'});
   idem.set(idemKey,out);
   res.json(out);

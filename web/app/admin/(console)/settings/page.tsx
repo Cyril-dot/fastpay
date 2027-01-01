@@ -10,10 +10,11 @@ export default function AdminSettings(){
  const [merchant,setMerchant]=useState('');
  const [mc,setMc]=useState({depositPct:'',withdrawalPct:'',withdrawalFlatFee:''});
  const [secrets,setSecrets]=useState({providerApiKey:'',providerSecret:'',
-  providerBaseUrl:'',merchantWebhookUrl:''});
+  providerBaseUrl:'',merchantWebhookUrl:'',dutchApiKey:'',
+  dutchBusinessId:'',dutchWebhookSecret:''});
  const [secretStatus,setSecretStatus]=useState<any>(null);
  const [keys,setKeys]=useState<any[]>([]);const [newKey,setNewKey]=useState('');
- const [copied,setCopied]=useState(false);const [gwPct,setGwPct]=useState('');
+ const [copied,setCopied]=useState(false);const [gwPct,setGwPct]=useState<Record<string,string>>({});
  const [tab,setTab]=useState('gateways');
  const [sms,setSms]=useState<any>(null);
  const [smsKey,setSmsKey]=useState('');const [testPhone,setTestPhone]=useState('');
@@ -77,7 +78,8 @@ export default function AdminSettings(){
   setBusy('');
   if(r.ok){setSecretStatus(r.data);
    setSecrets({providerApiKey:'',providerSecret:'',providerBaseUrl:'',
-    merchantWebhookUrl:''});
+    merchantWebhookUrl:'',dutchApiKey:'',dutchBusinessId:'',
+    dutchWebhookSecret:''});
    setMsg({ok:true,text:'Keys saved. Saved values are never shown again.'});}
   else fail('Save');
  }
@@ -97,24 +99,27 @@ export default function AdminSettings(){
   if(r.ok){loadKeys();setMsg({ok:true,text:'Key revoked.'});}
   else fail('Revoke');
  }
- const gw=s.gateways?.onewallet||{enabled:true,commissionPct:null};
- async function saveGateway(patch:any){
-  const next={...gw,...patch};setBusy('gateway');setMsg(null);
+ const gwOf=(id:string)=>s.gateways?.[id]||
+  {enabled:id==='onewallet',commissionPct:null};
+ async function saveGateway(id:string,name:string,patch:any){
+  const next={...gwOf(id),...patch};setBusy('gateway-'+id);setMsg(null);
   const r=await api('/api/settings',{method:'PUT',body:JSON.stringify({
-   selectedGateway:'onewallet',gateways:{onewallet:next}})});
+   ...(patch.enabled?{selectedGateway:id}:{}),gateways:{[id]:next}})});
   setBusy('');
   if(r.ok){setS(r.data);setMsg({ok:true,text:next.enabled
-   ?'One Wallet ON'
-   :'One Wallet OFF — payments return provider disabled, nothing substituted.'});}
+   ?name+' active':name+' OFF — nothing substituted.'});}
   else fail('Gateway save');
  }
- async function testGateway(){
-  setBusy('gwtest');setMsg(null);
+ async function testGateway(id:string){
+  setBusy('gwtest-'+id);setMsg(null);
   const r=await api('/api/gateways/test',{method:'POST',
-   body:JSON.stringify({gateway:'onewallet'})});
+   body:JSON.stringify({gateway:id})});
   setBusy('');
   setMsg({ok:!!r.data.ok,text:r.data.message||'Test failed — sign in as admin again.'});
  }
+ const copyWebhook=()=>{navigator.clipboard?.writeText(
+  'https://fastpay-ohhb.onrender.com/api/webhook');
+  setMsg({ok:true,text:'Webhook URL copied.'});};
  const sec=(k:keyof typeof secrets,label:string,type='password',ph='')=>(
   <label key={k}>{label}
    {secretStatus&&<span className={`statusPill ${secretStatus[k]==='set'
@@ -171,46 +176,50 @@ export default function AdminSettings(){
   </div>
 
   {tab==='gateways'&&(<>
-  <Card title="One Wallet">
+  {([['onewallet','One Wallet','https://www.onenwallet.com/v1','Ed25519 · automatic'],
+     ['dutchapi','DutchAPI','https://production.dutchapi.co/v1','HMAC-SHA256 · signing secret']] as const).map(([id,name,base,signing])=>{
+   const gw=gwOf(id);const active=s.selectedGateway===id&&gw.enabled;
+   const keySet=id==='onewallet'?secretStatus?.providerApiKey==='set'
+    :secretStatus?.dutchApiKey==='set'&&secretStatus?.dutchBusinessId==='set';
+   return(<Card key={id} title={name}>
    <div className="toggleRow">
-    <div><b>One Wallet</b>
-     <small>{gw.enabled?'ON':'OFF'} · {secretStatus?.providerApiKey==='set'?'Key set':'No key'}</small></div>
-    <label className="switch" aria-label="One Wallet enabled">
-     <input type="checkbox" checked={gw.enabled} disabled={busy==='gateway'}
-      onChange={e=>saveGateway({enabled:e.target.checked})}/><i/></label>
+    <div><b>{name}</b>
+     <span className={`statusPill ${active?'pillOk':'pillWarn'}`} style={{marginLeft:8}}>{active?'Active':'Standby'}</span>
+     <small>{gw.enabled?'ON':'OFF'} · {keySet?'Key set':'No key'}</small></div>
+    <label className="switch" aria-label={name+' active'}>
+     <input type="checkbox" checked={active} disabled={busy==='gateway-'+id}
+      onChange={e=>saveGateway(id,name,{enabled:e.target.checked})}/><i/></label>
    </div>
    <div className="setgrid" style={{marginTop:14}}>
     <label>Commission override (%)<input className="inp" type="number" step="0.1" min="0"
-     value={gwPct} placeholder={gw.commissionPct===null||gw.commissionPct===undefined
-      ?'Platform default':String(gw.commissionPct)}
-     onChange={e=>setGwPct(e.target.value)}/></label>
+     value={gwPct[id]||''} placeholder={gw.commissionPct==null?'Platform default':String(gw.commissionPct)}
+     onChange={e=>setGwPct({...gwPct,[id]:e.target.value})}/></label>
    </div>
    <div className="saveBar">
-    <button className="btn ghost" disabled={busy==='gateway'}
-     onClick={()=>saveGateway({commissionPct:gwPct===''?null:parseFloat(gwPct)})}>
-     Save commission</button>
-    <button className="btn" disabled={busy==='gwtest'} onClick={testGateway}>
-     {busy==='gwtest'?'Testing…':'Test'}</button>
+    <button className="btn ghost" disabled={busy==='gateway-'+id}
+     onClick={()=>saveGateway(id,name,{commissionPct:!gwPct[id]?null:parseFloat(gwPct[id])})}>Save commission</button>
+    <button className="btn" disabled={busy==='gwtest-'+id} onClick={()=>testGateway(id)}>
+     {busy==='gwtest-'+id?'Testing…':'Test'}</button>
    </div>
    <div className="setgrid" style={{marginTop:14}}>
-    {sec('providerApiKey','Secret key')}
+    {id==='onewallet'?sec('providerApiKey','Secret key'):(<>
+     {sec('dutchApiKey','API key')}
+     {sec('dutchBusinessId','Business ID','text')}
+     {sec('dutchWebhookSecret','Webhook signing secret')}
+    </>)}
    </div>
    <div className="sysRows" style={{marginTop:14}}>
-    <div className="sysRow"><span>Base URL</span>
-     <code className="mono">https://www.onenwallet.com/v1</code></div>
+    <div className="sysRow"><span>Base URL</span><code className="mono">{base}</code></div>
     <div className="sysRow webhookUrlRow"><span>Webhook URL</span>
      <code className="mono">https://fastpay-ohhb.onrender.com/api/webhook</code>
-     <button className="btn ghost btnXs" onClick={()=>{
-      navigator.clipboard?.writeText('https://fastpay-ohhb.onrender.com/api/webhook');
-      setMsg({ok:true,text:'Webhook URL copied.'});}}>Copy</button></div>
-    <div className="sysRow"><span>Webhook signing</span>
-     <span>Ed25519 · automatic</span></div>
+     <button className="btn ghost btnXs" onClick={copyWebhook}>Copy</button></div>
+    <div className="sysRow"><span>Webhook signing</span><span>{signing}</span></div>
    </div>
    <div className="saveBar">
     <button className="btn" disabled={busy==='secrets'} onClick={saveSecrets}>
      {busy==='secrets'?'Saving…':'Save'}</button>
    </div>
-  </Card>
+  </Card>);})}
   </>)}
 
 

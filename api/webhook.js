@@ -6,7 +6,7 @@
 const crypto=require('crypto');
 const secrets=require('../lib/secrets');
 const ledger=require('../lib/ledger');
-const ow=require('../lib/onewallet');
+const ow=require('../lib/onewallet');const dutch=require('../lib/dutch');
 const D=require('../lib/data');const ops=require('../lib/ops');
 const sms=require('../lib/sms');const M=require('../lib/merchants');
 const seen=new Set(); // event ids processed (in-memory; DB later)
@@ -31,6 +31,42 @@ async function verifyEd25519(req){
 }
 module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).json({error:'method not allowed'});
+  // DutchAPI: HMAC-SHA256 signing secret (docs). Verify, re-query the
+  // collection as source of truth, credit net once on attempt reference.
+  if(req.headers['x-dutch-signature']||req.headers['x-dutch-event']){
+    if(!dutch.verifyWebhook(req))
+      return res.status(401).json({error:'bad or missing signature'});
+    const event=req.body||{};
+    const type=event.type||req.headers['x-dutch-event'];
+    const eventId=event.id;
+    if(eventId&&seen.has(eventId))return res.json({received:true,duplicate:true});
+    let credit=null;
+    if(type==='collection.received'&&event.data?.id){
+      const att=ops.attempts.find(a=>a.intentId===event.data.id);
+      if(!att)return res.status(404).json({error:'unknown collection'});
+      const r=await dutch.getCollection(event.data.id).catch(()=>null);
+      if(!r||!r.ok||r.data.status!=='completed')
+        return res.status(502).json({error:'provider re-query did not confirm success'});
+      const amount=Number(r.data.payment_details?.expected_credit??r.data.you_receive??((r.data.amount??att.amount)-(r.data.fee||0)));
+      const merchantId=D.ownerOf(att.reference)||att.merchantId||null;
+      credit=ledger.creditDeposit({reference:att.reference,amount,merchantId,
+        phone:att.phone,network:att.network});
+      try{require('../lib/db').persist().catch(()=>{});}catch{}
+      ops.markAttempt({intentId:event.data.id},'succeeded');
+      const inv=D.invoices.find(i=>i.ref===att.reference||
+        att.reference.startsWith(i.ref+'-'));
+      if(inv)inv.status='paid';
+      if(merchantId&&credit&&!credit.duplicate)
+        D.notify(merchantId,'Payment received','GH₵ '+credit.net+' net · '+att.reference);
+      if(credit&&!credit.error)
+        await sms.sendPaymentSms({reference:att.reference,amount,
+          phone:att.phone,network:att.network,
+          business:merchantId?M.byId(merchantId)?.businessName:undefined});}
+    else if(type==='collection.failed'&&event.data?.id)
+      ops.markAttempt({intentId:event.data.id},'failed');
+    if(eventId)seen.add(eventId);
+    console.log(JSON.stringify({webhook:type,verified:true,gateway:'dutchapi'}));
+    return res.json({received:true,credit});}
   const secret=secrets.get('merchantSigningSecret'); // forwarding only
   const live=ow.configured()||process.env.NODE_ENV==='production';
   let verified=false;

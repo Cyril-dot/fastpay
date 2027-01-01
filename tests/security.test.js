@@ -411,7 +411,7 @@ test('GATEWAY ADMIN: per-gateway list/key/toggle, Ed25519 no webhook secret, unk
   const A={'x-admin-token':token};
   assert.equal((await call('/api/gateways')).status,401);
   const g=await call('/api/gateways',{headers:A});
-  assert.equal(g.data.gateways.length,1);
+  assert.equal(g.data.gateways.length,2);
   assert.equal(g.data.gateways[0].id,'onewallet');
   assert.equal(g.data.gateways[0].selected,true);
   assert.equal(g.data.gateways[0].enabled,true);
@@ -918,4 +918,79 @@ test('ARKESEL SMS: config masked, template, send once, duplicate no second, disa
     assert.equal(frow.providerStatus,402);
   }finally{sms._setFetch(null);
     await call('/api/sms',{method:'PUT',headers:A,body:{enabled:false}});secrets._reset();}
+});
+
+test('DUTCHAPI: toggle active, quote+prompt, confirm/webhook credit net once',async()=>{
+  const A={'x-admin-token':token};
+  secrets.set({dutchApiKey:'dapi_live_testkey123',dutchBusinessId:'biz-test',
+    dutchWebhookSecret:'whsec_dutch_test'});
+  let r=await call('/api/settings',{method:'PUT',headers:A,
+    body:{selectedGateway:'dutchapi',gateways:{dutchapi:{enabled:true,commissionPct:null}}}});
+  assert.equal(r.data.selectedGateway,'dutchapi');
+  assert.ok(r.data.gateways.onewallet); // adding never removes One Wallet
+  const g=await call('/api/gateways',{headers:A});
+  const dg=g.data.gateways.find(x=>x.id==='dutchapi');
+  assert.equal(dg.selected,true);assert.equal(dg.apiKey,'set');
+  assert.equal(dg.webhookSecret,'set');assert.equal(dg.webhookSigning,'hmac-sha256');
+  assert.ok(!JSON.stringify(g.data).includes('dapi_live_testkey'));
+  const realFetch=global.fetch;const calls=[];
+  global.fetch=(url,o={})=>{const u=String(url);
+    if(!u.includes('production.dutchapi.co'))return realFetch(url,o);
+    calls.push({u,headers:o.headers,body:o.body?JSON.parse(o.body):null});
+    const json=(status,data)=>Promise.resolve({ok:status<300,status,
+      json:async()=>data});
+    if(u.endsWith('/v1/ping'))return json(200,{ok:true});
+    if(u.endsWith('/collections/quote'))
+      return json(200,{amount:100,currency:'GHS',you_receive:96.75,
+        fees:{dutchFee:3.25,totalFee:3.25}});
+    if(u.endsWith('/v1/collections'))
+      return json(201,{id:'col_test1',status:'processing',amount:100,
+        currency:'GHS',fee:3.25,method:'mobile_money',country:'GH'});
+    if(u.includes('/v1/collections/col_test1'))
+      return json(200,{id:'col_test1',status:'completed',amount:100,
+        currency:'GHS',fee:3.25,payment_details:{expected_credit:96.75}});
+    return json(404,{error:'route_not_found',message:'no route'});};
+  try{
+    r=await call('/api/gateways/test',{method:'POST',headers:A,body:{gateway:'dutchapi'}});
+    assert.equal(r.data.ok,true);
+    r=await call('/api/payments',{method:'POST',
+      body:{amount:100,phone:'0241234599',network:'MTN',reference:'DUTCH-1'}});
+    assert.equal(r.status,200);assert.equal(r.data.status,'prompt_sent');
+    assert.equal(r.data.intentId,'col_test1');
+    const create=calls.find(c=>c.u.endsWith('/v1/collections'));
+    assert.equal(create.headers.Authorization,'Bearer dapi_live_testkey123');
+    assert.equal(create.headers['X-Business-Id'],'biz-test');
+    assert.ok(create.headers['Idempotency-Key']);
+    assert.equal(create.body.network,undefined); // docs: do not send network
+    assert.equal(create.body.phone,'+233241234599');
+    assert.ok(calls.some(c=>c.u.endsWith('/collections/quote'))); // quote first
+    const bal0=ledger.balance();
+    const conf=await call('/api/payments?intentId=col_test1&intentToken='+
+      encodeURIComponent(r.data.intentToken));
+    assert.equal(conf.data.status,'succeeded');
+    assert.equal(conf.data.credit.net,95.3); // 96.75 - 1.5% InstantPay fee
+    const dup=await call('/api/payments?intentId=col_test1&intentToken='+
+      encodeURIComponent(r.data.intentToken));
+    assert.equal(dup.data.credit.duplicate,true);
+    assert.equal(ledger.balance(),Math.round((bal0+95.3)*100)/100);
+    // signed webhook duplicate event: no second credit
+    const evt={id:'evt_dutch1',type:'collection.received',data:{id:'col_test1'}};
+    const raw=JSON.stringify(evt),t=String(Math.floor(Date.now()/1000));
+    const sig=crypto.createHmac('sha256','whsec_dutch_test')
+      .update(t+'.'+raw).digest('hex');
+    const send=()=>realFetch(base+'/api/webhook',{method:'POST',headers:{
+      'Content-Type':'application/json','x-dutch-event':'collection.received',
+      'x-dutch-signature':'t='+t+',v1='+sig},body:raw});
+    assert.equal((await send()).status,200);
+    const wd=await send();assert.equal((await wd.json()).duplicate,true);
+    assert.equal(ledger.balance(),Math.round((bal0+95.3)*100)/100);
+    // bad signature rejected
+    const bad=await realFetch(base+'/api/webhook',{method:'POST',headers:{
+      'Content-Type':'application/json','x-dutch-event':'collection.received',
+      'x-dutch-signature':'t='+t+',v1=deadbeef'},body:raw});
+    assert.equal(bad.status,401);
+  }finally{global.fetch=realFetch;
+    await call('/api/settings',{method:'PUT',headers:A,
+      body:{selectedGateway:'onewallet',gateways:{onewallet:{enabled:true,commissionPct:2}}}});
+    secrets._reset();}
 });

@@ -1,4 +1,4 @@
-const {getSettings,setSettings}=require('../lib/store');
+const {getSettings,setSettings,GATEWAYS}=require('../lib/store');
 const auth=require('../lib/auth');const v=require('../lib/validate');const db=require('../lib/db');
 module.exports=(req,res)=>{
   if(req.method==='GET'){const s=getSettings();
@@ -11,18 +11,22 @@ module.exports=(req,res)=>{
     if(['Same day','T+1','T+2','Weekly'].includes(b.settlement))patch.settlement=b.settlement;
     if(typeof b.instantEnabled==='boolean')patch.instantEnabled=b.instantEnabled;
     if(b.selectedGateway!==undefined){
-      if(b.selectedGateway!=='onewallet')
+      if(!GATEWAYS.includes(b.selectedGateway))
         return res.status(400).json({error:'unknown gateway — selected gateway is never substituted'});
-      patch.selectedGateway='onewallet';}
+      patch.selectedGateway=b.selectedGateway;}
     if(b.adminPayoutPhone!==undefined){if(b.adminPayoutPhone==='')patch.adminPayoutPhone='';
       else{const p=v.phone(b.adminPayoutPhone);if(!p)
         return res.status(400).json({error:'invalid admin payout MoMo number'});patch.adminPayoutPhone=p;}}
     if(b.adminPayoutNetwork!==undefined){const n=v.network(b.adminPayoutNetwork);if(!n)
       return res.status(400).json({error:'network must be MTN, Telecel or AirtelTigo'});
       patch.adminPayoutNetwork={MTN:'MTN',TELECEL:'Telecel',AIRTELTIGO:'AirtelTigo'}[n];}
-    if(b.gateways&&typeof b.gateways==='object'){patch.gateways={};
+    if(b.gateways&&typeof b.gateways==='object'){
+      // Merge, never remove: adding/toggling one gateway keeps the other.
+      patch.gateways={onewallet:{enabled:true,commissionPct:null},
+        dutchapi:{enabled:false,commissionPct:null},
+        ...(getSettings().gateways||{})};
       for(const [id,g] of Object.entries(b.gateways).slice(0,20)){
-        if(id!=='onewallet')return res.status(400).json({error:'unknown gateway: '+id});
+        if(!GATEWAYS.includes(id))return res.status(400).json({error:'unknown gateway: '+id});
         if(!g||typeof g!=='object')continue;
         patch.gateways[id]={enabled:g.enabled===true,
           commissionPct:Number.isFinite(+g.commissionPct)&&g.commissionPct!==null&&g.commissionPct!==''

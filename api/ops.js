@@ -4,12 +4,14 @@
 // 15+ min, sweep pays settled merchant money to saved MoMo, admin
 // withdraw pulls platform commission balance only, no commission.
 const auth=require('../lib/auth');const M=require('../lib/merchants');
-const ops=require('../lib/ops');const ow=require('../lib/onewallet');
+const ops=require('../lib/ops');const ow=require('../lib/onewallet');const dutch=require('../lib/dutch');
 const ledger=require('../lib/ledger');const v=require('../lib/validate');
 const {getSettings,payouts,gateway,round2}=require('../lib/store');
 const {notify,clearAdmin,ownerOf}=require('../lib/data');const sms=require('../lib/sms');
 const MAX_WITHDRAW=10000;
 async function dispatchPayout(p){ // gateway payout; parks honestly, never fakes
+  if(getSettings().selectedGateway==='dutchapi')
+    return {ok:false,parked:true,detail:'DutchAPI selected for collections — admin withdraw stays manual, nothing sent.'};
   if(!gateway().enabled)return {ok:false,parked:true,detail:'Gateway is switched off in Admin Settings — nothing sent.'};
   if(!ow.configured())return {ok:false,parked:true,detail:'Gateway not configured — add the gateway key in Admin Settings. Nothing sent.'};
   try{const r=await ow.createPayout(Math.round(p.amount*100));
@@ -192,27 +194,31 @@ module.exports=async(req,res)=>{
     const targets=b.all?ops.stuckList()
       :ops.attempts.filter(a=>a.id===b.id||a.reference===b.reference||a.intentId===b.intentId);
     if(!targets.length)return res.status(404).json({error:'payment not found'});
-    if(!ow.configured())
+    if(targets.some(a=>a.gateway==='dutchapi')?!dutch.configured():!ow.configured())
       return res.status(503).json({error:'Gateway not configured — add the gateway key in Admin Settings, then recheck. Nothing was changed.'});
     const results=[];
     for(const a of targets){
       if(!a.intentId){results.push({id:a.id,reference:a.reference,ok:false,
         detail:'no provider reference on file — cannot recheck with the gateway'});continue;}
-      try{const r=await ow.getPayment(a.intentId);
+      try{const isDutch=a.gateway==='dutchapi';
+        const r=isDutch?await dutch.getCollection(a.intentId)
+          :await ow.getPayment(a.intentId);
         if(!r.ok){results.push({id:a.id,reference:a.reference,ok:false,
           detail:'Gateway answered '+r.status});continue;}
-        const st=r.data.status;
+        const st=isDutch?(r.data.status==='completed'?'succeeded':r.data.status)
+          :r.data.status;
+        const ref=isDutch?a.reference:(r.data.reference||a.reference);
+        const amt=isDutch?Number(r.data.payment_details?.expected_credit??r.data.you_receive??((r.data.amount??a.amount)-(r.data.fee||0)))
+          :(r.data.merchant_amount??r.data.amount)/100;
         if(st==='succeeded'){
-          const credit=ledger.creditDeposit({reference:r.data.reference||a.reference,
-            amount:(r.data.merchant_amount??r.data.amount)/100,
-            merchantId:a.merchantId||ownerOf(r.data.reference||a.reference),phone:r.data.phone||a.phone,network:r.data.network||a.network});
+          const credit=ledger.creditDeposit({reference:ref,amount:amt,
+            merchantId:a.merchantId||ownerOf(ref),phone:a.phone,network:a.network});
           ops.markAttempt({intentId:a.intentId},'succeeded');
           if(credit&&!credit.error)
-            await sms.sendPaymentSms({reference:r.data.reference||a.reference,
-              amount:(r.data.merchant_amount??r.data.amount)/100,
-              phone:r.data.phone||a.phone,network:r.data.network||a.network,
-              business:(a.merchantId||ownerOf(r.data.reference||a.reference))
-                ?M.byId(a.merchantId||ownerOf(r.data.reference||a.reference))?.businessName:undefined});
+            await sms.sendPaymentSms({reference:ref,amount:amt,
+              phone:a.phone,network:a.network,
+              business:(a.merchantId||ownerOf(ref))
+                ?M.byId(a.merchantId||ownerOf(ref))?.businessName:undefined});
           results.push({id:a.id,reference:a.reference,ok:true,status:'succeeded',
             credited:!credit.duplicate,net:credit.net??null});}
         else{ops.markAttempt({intentId:a.intentId},
@@ -285,7 +291,7 @@ module.exports=async(req,res)=>{
         provider={ok:r.ok,status:r.status,account:r.ok?r.data:null};}catch(e){
         provider={ok:false,detail:e.message};}}
       return res.json({platform:ops.platformBalance(),gatewayEnabled:!!gateway().enabled,
-        gatewayConfigured:ow.configured(),provider,
+        gatewayConfigured:getSettings().selectedGateway==='dutchapi'?dutch.configured():ow.configured(),provider,
         savedMoMo:{phone:s.adminPayoutPhone||'',network:s.adminPayoutNetwork||'MTN'},
         maxPerWithdrawal:MAX_WITHDRAW,
         withdrawals:payouts.filter(p=>p.source==='admin_withdrawal')});}
