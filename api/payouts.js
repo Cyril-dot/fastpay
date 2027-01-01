@@ -26,7 +26,7 @@ function enrich(p){
     name:p.name||p.payoutName||m?.payoutName||'',
     requestedAt:p.requestedAt||p.createdAt||null};}
 module.exports=async(req,res)=>{
-  const bearer=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
+  const bearer=apikeys.fromReq(req);
   const admin=auth.isAdmin(req),merchant=M.fromReq(req),keyRec=apikeys.verify(bearer);
   if(!admin&&!merchant&&!keyRec)
     return res.status(401).json({error:'login or InstantPay API key required'});

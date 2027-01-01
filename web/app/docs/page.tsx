@@ -96,7 +96,7 @@ export default function Docs(){
   <Code title="Header">{`Authorization: Bearer ip_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`}</Code>
   <ul><li>Keys are issued by the platform admin (Developers page / Admin Settings),
   shown once, and stored hashed — copy yours into your server environment immediately.</li>
-  <li>A malformed or unknown key returns <code>401 invalid_credentials</code>.</li>
+  <li>Wrong key type (gateway/provider key) returns <code>401 malformed_key</code>; unknown/revoked InstantPay key returns <code>401 unknown_or_revoked_key</code> — create a fresh <code>ip_live_…</code> key in Developers and update your site. <code>x-api-key</code> header also accepted.</li>
   <li>Mode is enforced: a test key cannot move live money and a live key cannot
   run against the test provider (<code>403 mode_mismatch</code>).</li>
   <li>Never put a key in browser or mobile-app code. The public pay page works
@@ -286,8 +286,9 @@ function verify(rawBody, signature, secret) {
    ['400','invalid amount / phone / network / reference','Validation failed — fix the field and retry'],
    ['400','below minimum payout','Amount under minPayout from GET /api/settings'],
    ['400','instant payout not enabled by admin','Use standard speed'],
-   ['401','invalid_credentials','Key missing, malformed or unknown'],
-   ['401','intent token required','OTP/status call needs key, admin, or intentToken'],
+   ['401','malformed_key','Wrong key type — use ip_live_… from Developers, not a gateway key'],
+   ['401','unknown_or_revoked_key','Key not recognised or revoked — create a new ip_live_… key'],
+   ['401','intent_token_required','OTP/status call needs ip_ key or intentToken'],
    ['401','admin login required','Keys/secrets/settings writes are admin-only'],
    ['402','otp_invalid','Wrong or expired OTP — customer re-enters a fresh code'],
    ['403','mode_mismatch','Test key on live provider or live key on test'],

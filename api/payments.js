@@ -53,12 +53,16 @@ async function creditConfirmed(d,intentId,fallbackMerchantId){
   try{require('../lib/db').persist().catch(()=>{});}catch{}
   return credit;}
 module.exports=async(req,res)=>{
-  const bearer=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
+  const bearer=apikeys.fromReq(req);
   let keyRec=null;
   if(bearer){
-    keyRec=apikeys.verify(bearer);
-    if(!keyRec)return res.status(401).json({error:{code:'invalid_credentials',
-      message:'InstantPay key must look like ip_live_... or ip_test_...'}});
+    const chk=apikeys.verifyReason(bearer);keyRec=chk.rec||null;
+    if(!keyRec){ // exact reason, key type only in log — never the key/phone
+      console.log(JSON.stringify({tag:'[PAY]',event:'auth_failed',code:chk.reason,
+        keyType:chk.keyType,method:req.method}));
+      return res.status(401).json({error:{code:chk.reason,message:chk.reason==='malformed_key'
+        ?'Wrong key type — use your InstantPay ip_live_... key from Dashboard > Developers. Gateway/provider keys do not work here.'
+        :'InstantPay key not recognised or revoked — create a new ip_live_... key in Dashboard > Developers and update your site.'}});}
     const pk=getSettings().selectedGateway==='onewallet'?secrets.get('providerApiKey'):'';
     if(pk.startsWith('ok_live_')&&keyRec.mode!=='live')
       return res.status(403).json({error:{code:'mode_mismatch',message:'Test key cannot use live provider'}});
@@ -68,8 +72,9 @@ module.exports=async(req,res)=>{
   const b=req.body||{};
   const authed=!!keyRec||auth.isAdmin(req);
   if(req.method==='POST'&&b.otp&&b.intentId){
-    if(!authed&&!intentOk(b.intentId,b.intentToken))
-      return res.status(401).json({error:'intent token required'});
+    if(!authed&&!intentOk(b.intentId,b.intentToken)){
+      console.log(JSON.stringify({tag:'[PAY]',event:'auth_failed',code:'intent_token_required',method:req.method}));
+      return res.status(401).json({error:{code:'intent_token_required',message:'Status/OTP needs your ip_ key or the intentToken from the create response.'}});}
     if(!/^\d{4,8}$/.test(String(b.otp))||!v.reference(String(b.intentId).replace(/[^A-Za-z0-9_-]/g,'x')))
       return res.status(400).json({error:'invalid otp or intentId'});
     const att=ops.attempts.find(a=>a.intentId===b.intentId);
@@ -91,8 +96,9 @@ module.exports=async(req,res)=>{
     return res.status(r.status).json(r.data);
   }
   if(req.method==='GET'&&(req.query?.intentId||b.intentId)){
-    if(!authed&&!intentOk(req.query?.intentId||b.intentId,req.query?.intentToken||b.intentToken))
-      return res.status(401).json({error:'intent token required'});
+    if(!authed&&!intentOk(req.query?.intentId||b.intentId,req.query?.intentToken||b.intentToken)){
+      console.log(JSON.stringify({tag:'[PAY]',event:'auth_failed',code:'intent_token_required',method:req.method}));
+      return res.status(401).json({error:{code:'intent_token_required',message:'Status/OTP needs your ip_ key or the intentToken from the create response.'}});}
     const intentId=req.query?.intentId||b.intentId;
     const att=ops.attempts.find(a=>a.intentId===intentId);
     if(att?.gateway==='dutchapi'){

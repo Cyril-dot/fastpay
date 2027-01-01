@@ -48,7 +48,17 @@ test('payments validation: bad amount/phone/network/key',async()=>{
     assert.equal((await call('/api/payments',{method:'POST',body})).status,400,JSON.stringify(body));
   const r=await call('/api/payments',{method:'POST',headers:{Authorization:'Bearer ip_live_deadbeef'},
     body:{amount:10,phone:'0241234567'}});
-  assert.equal(r.status,401);});
+  assert.equal(r.status,401);assert.equal(r.data.error.code,'malformed_key');
+  const unk=await call('/api/payments',{method:'POST',
+    headers:{Authorization:'Bearer '+'ip_'+'live_'+'a'.repeat(48)},
+    body:{amount:10,phone:'0241234567'}});
+  assert.equal(unk.status,401);assert.equal(unk.data.error.code,'unknown_or_revoked_key');});
+test('api key survives snapshot restore (redeploy)',async()=>{
+  const k=apikeys.issue('live','m-restore-test');
+  const rows=JSON.parse(JSON.stringify(apikeys._all())); // DB JSONB round-trip
+  apikeys._restore(rows);
+  assert.equal(apikeys.verify(k).merchantId,'m-restore-test');
+  assert.equal(apikeys.verifyReason(k).reason,null);});
 test('payouts require auth',async()=>{
   assert.equal((await call('/api/payouts',{method:'POST',body:{amount:100,phone:'0241234567'}})).status,401);
   assert.equal((await call('/api/payouts')).status,401);});
