@@ -1,7 +1,9 @@
 // Webhook ingress: One Wallet Ed25519 ONLY (per their docs — no webhook
 // secret exists; public keys at /.well-known/onewallet-webhook-keys.json).
 // Unsigned/HMAC-only deliveries rejected when provider configured/production.
-// HMAC x-signature below is InstantPay->merchant forwarding, separate.
+// Merchant webhooks: URL only, no secret given/set. InstantPay POSTs an
+// UNSIGNED notification to the merchant's saved URL; the merchant must
+// re-query status with their ip_ key and never trust the event body.
 // Credit only on re-queried provider state, net once, deduped on event id.
 const crypto=require('crypto');
 const secrets=require('../lib/secrets');
@@ -10,6 +12,14 @@ const ow=require('../lib/onewallet');const dutch=require('../lib/dutch');
 const D=require('../lib/data');const ops=require('../lib/ops');
 const sms=require('../lib/sms');const M=require('../lib/merchants');
 const seen=new Set(); // event ids processed (in-memory; DB later)
+// Unsigned merchant notification (URL only, no secret/signature header).
+async function notifyMerchant(merchantId,type,intentId,reference,status){
+  const url=(merchantId&&M.byId(merchantId)?.webhookUrl)||secrets.get('merchantWebhookUrl');
+  if(!url)return;
+  try{await fetch(url,{method:'POST',signal:AbortSignal.timeout(10000),
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type,data:{intent_id:intentId||null,reference:reference||null,status}})});
+  }catch{console.log('merchant webhook notify failed');}}
 let keyCache={at:0,keys:new Map()};
 async function loadKeys(){
   const r=await fetch('https://www.onenwallet.com/.well-known/onewallet-webhook-keys.json',
@@ -63,12 +73,18 @@ module.exports=async(req,res)=>{
         await sms.sendPaymentSms({reference:att.reference,amount,
           phone:att.phone,network:att.network,
           business:merchantId?M.byId(merchantId)?.businessName:undefined});}
-    else if(type==='collection.failed'&&event.data?.id)
+    else if(type==='collection.failed'&&event.data?.id){
       ops.markAttempt({intentId:event.data.id},'failed');
+      const att=ops.attempts.find(a=>a.intentId===event.data.id);
+      await notifyMerchant(att?.merchantId,'payment_intent.failed',
+        event.data.id,att?.reference,'failed');}
+    if(type==='collection.received'&&credit&&!credit.error){
+      const att=ops.attempts.find(a=>a.intentId===event.data.id);
+      await notifyMerchant(D.ownerOf(att?.reference)||att?.merchantId,
+        'payment_intent.succeeded',event.data.id,att?.reference,'succeeded');}
     if(eventId)seen.add(eventId);
     console.log(JSON.stringify({webhook:type,verified:true,gateway:'dutchapi'}));
     return res.json({received:true,credit});}
-  const secret=secrets.get('merchantSigningSecret'); // forwarding only
   const live=ow.configured()||process.env.NODE_ENV==='production';
   let verified=false;
   if(req.headers['x-onewallet-signature'])verified=await verifyEd25519(req);
@@ -115,14 +131,11 @@ module.exports=async(req,res)=>{
   }
   if(eventId)seen.add(eventId);
   console.log(JSON.stringify({webhook:event.type||'payment',verified}));
-  if(secrets.get('merchantWebhookUrl')){
-    try{const body=req.rawBody||JSON.stringify(event);
-      const sig=secret?crypto.createHmac('sha256',secret).update(body).digest('hex'):'';
-      await fetch(secrets.get('merchantWebhookUrl'),{method:'POST',
-        signal:AbortSignal.timeout(10000),
-        headers:{'Content-Type':'application/json','x-signature':sig},body});
-    }catch{console.log('merchant webhook forward failed');}
-  }
+  if(event.type==='payment_intent.succeeded'&&credit&&!credit.error){
+    const att=ops.attempts.find(a=>a.reference===credit.reference||
+      a.intentId===event.data?.intent_id);
+    await notifyMerchant(D.ownerOf(credit.reference)||att?.merchantId,
+      'payment_intent.succeeded',event.data?.intent_id,credit.reference,'succeeded');}
   res.json({received:true,credit});
 };
 module.exports._seen=seen;

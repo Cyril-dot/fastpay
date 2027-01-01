@@ -118,7 +118,7 @@ const payment = await res.json();
     <button className="btn" onClick={saveHook}>Save webhook URL</button>
     <button className="btn ghost" onClick={testHook}>Send test event</button>
    </div>
-   <p className="muted" style={{marginTop:12}}>Signed by InstantPay: <code>x-signature</code></p>
+   <p className="muted" style={{marginTop:12}}>Webhook URL only — no secret. Events are unsigned notifications: never trust the body, re-query payment status before fulfilling.</p>
    <pre>{`POST /webhooks/instantpay
 { "type": "payment_intent.succeeded",
   "data": { "reference": "order-4471",
@@ -152,7 +152,7 @@ const payment = await res.json();
    <ul className="checkList">
     <li>Create a test key and complete a payment end to end</li>
     <li>Handle the prompt waiting state</li>
-    <li>Verify webhook signatures and dedupe on reference</li>
+    <li>On webhook, re-query status and dedupe on reference (no secret, body never trusted)</li>
     <li>Fulfil only on confirmed success, once</li>
     <li>Keep the live key in your server environment only</li>
     <li>Small live payment, then a small payout, before launch</li>

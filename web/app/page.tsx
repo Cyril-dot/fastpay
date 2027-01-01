@@ -7,7 +7,7 @@ const PRODUCTS=[
  ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71','Payment Links','Share a link, get paid by MoMo. No website needed.'],
  ['M12 19V5 M5 12l7-7 7 7','Payouts','Send money to any MoMo wallet, admin-controlled schedule.'],
  ['M16 18l6-6-6-6 M8 6l-6 6 6 6','Developer API','ip_live_ keys, direct MoMo push.'],
- ['M13 2L3 14h7l-1 8 10-12h-7l1-8z','Webhooks','Signed events the second money lands. Credit once.'],
+ ['M13 2L3 14h7l-1 8 10-12h-7l1-8z','Webhooks','Instant notifications the second money lands. Credit once.'],
  ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z','Security','Keys server-side, verified callbacks, honest statuses.'],
  ['M3 3v18h18 M7 14l4-4 3 3 5-6','Dashboard','Balances, transactions and settlements in one place.'],
 ];
@@ -60,7 +60,7 @@ export default function Home(){
    <div className="darkCopy">
     <span className="pill pillDark">Developers</span>
     <h2>Built for developers,<br/>priced for Ghana.</h2>
-    <p>ip_live_ keys · Signed webhooks</p>
+    <p>ip_live_ keys · Webhook notifications</p>
     <Link className="btn" href="/docs">Read the API docs</Link>
    </div>
    <pre>{`curl https://your-domain/api/payments \\

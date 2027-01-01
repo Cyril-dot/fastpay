@@ -86,7 +86,7 @@ export default function Docs(){
    ['POST /api/payouts','ip_ key or admin','Create payout'],
    ['GET /api/payouts','ip_ key or admin','List payouts'],
    ['GET /api/settings','Public (admin sees more)','Fees, payout mode, settlement'],
-   ['POST /api/webhook','Signed delivery','Provider events in'],
+   ['POST /api/webhook','Provider delivery','Provider events in — not a merchant endpoint'],
   ]}/></Sec>
 
  <Sec id="authentication" title="Authentication">
@@ -176,8 +176,8 @@ const payment = await res.json();`}</Code>
   this call returns <code>401</code>.</li></ul></Sec>
 
  <Sec id="confirm" title="Confirm / status">
-  <p>Re-query the payment before delivering value. Webhooks are the primary
-  signal; this endpoint is the check.</p>
+  <p>Re-query the payment before delivering value. A webhook event is only
+  a notification to check; this endpoint is the proof.</p>
   <Code title="Status">{`curl "https://fastpay-pi.vercel.app/api/payments?intentId=pi_...&intentToken=..." \\
   -H "Authorization: Bearer ip_live_..."`}</Code>
   <ul><li>Deliver only when the returned status is <code>succeeded</code>.</li>
@@ -228,38 +228,26 @@ const payment = await res.json();`}</Code>
   admin to revoke it and issue a replacement, then rotate your environment.</p></Sec>
 
  <Sec id="webhooks" title="Webhooks">
-  <p>Set your merchant webhook URL in Developers. InstantPay signs deliveries
-  to your URL with its own signing secret (separate from the payment
-  provider — there is no provider webhook secret to set):</p>
+  <p>Submit <strong>only your webhook URL</strong> in Developers. There is
+  no webhook secret to copy, paste or set.</p>
+  <p>Events are <strong>unsigned notifications only</strong> — never trust
+  the body, amount or status inside one. Anyone can POST to a public URL,
+  so treat every event as a hint to re-query, nothing more:</p>
   <Code title="Event: payment_intent.succeeded">{`POST https://your-server.example/webhooks/instantpay
 Content-Type: application/json
-x-signature: <hex HMAC-SHA256 of the raw body>
 
 {"type":"payment_intent.succeeded",
  "data":{"intent_id":"pi_...","reference":"ORDER-1001",
-         "merchant_amount":25000,"amount":25375}}`}</Code>
-  <p>Amounts inside webhook <code>data</code> are in pesewas (minor units):
-  <code> merchant_amount</code> is what you are credited before InstantPay
-  commission. Verify the signature over the <strong>raw</strong> body before
-  trusting any field:</p>
-  <Code title="Verify signature (Node.js)">{`const crypto = require('crypto');
-function verify(rawBody, signature, secret) {
-  const expected = crypto.createHmac('sha256', secret)
-    .update(rawBody).digest('hex');
-  const a = Buffer.from(signature || '');
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}`}</Code>
-  <ul><li>Respond <code>200</code> quickly; do slow work after responding.</li>
-  <li>Dedupe on the event id / reference — deliveries can repeat, and credit
-  is applied exactly once per reference on our side; make fulfilment
-  idempotent on yours too.</li>
-  <li>Before delivering, re-query <code>GET /api/payments?intentId=…</code>
-  and check the amount and reference match your order. InstantPay itself
-  credits only from a re-queried provider state, never from the webhook body
-  alone.</li>
-  <li>Unsigned or badly signed deliveries to InstantPay are rejected with
-  <code> 401</code>.</li></ul></Sec>
+         "status":"succeeded"}`}</Code>
+  <ol><li>Respond <code>200</code> quickly.</li>
+  <li>Re-query with your <code>ip_live_…</code> key:
+  <code> GET /api/payments?intentId=…</code> (Confirm / status above).</li>
+  <li>Fulfil only when the re-query returns <code>succeeded</code> and the
+  reference and amount match your order — exactly once per reference.
+  Deliveries can repeat, so dedupe on reference.</li></ol>
+  <p>InstantPay credits your balance net of commission exactly once per
+  reference, from the re-queried provider state — never from a webhook
+  body alone. The same rule protects you: re-query first, then deliver.</p></Sec>
 
  <Sec id="fees" title="Fees & commissions">
   <p>All fees are calculated server-side; any fee or net values you send are
@@ -329,7 +317,7 @@ function verify(rawBody, signature, secret) {
  <Sec id="go-live" title="Go-live checklist">
   <ol><li>Admin issues your <code>ip_live_…</code> key; store it server-side only.</li>
   <li>Provider secret key set in Admin Settings; merchant webhook URL registered.</li>
-  <li>Webhook handler verifies InstantPay <code>x-signature</code>, dedupes, and re-queries before delivering.</li>
+  <li>Webhook URL submitted in Developers (URL only, no secret); handler re-queries status and dedupes on reference before delivering — event body never trusted.</li>
   <li>Unique reference + Idempotency-Key on every create; unknown status never re-charges.</li>
   <li>Fees read from <code>GET /api/settings</code>, not hard-coded.</li>
   <li>Small real test: GH₵5 collection end to end (prompt → PIN → net credit once), then a small payout.</li>

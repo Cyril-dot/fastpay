@@ -153,9 +153,9 @@ module.exports=async(req,res)=>{
     if(!url)return res.status(400).json({error:'save your webhook URL first'});
     const body=JSON.stringify({type:'instantpay.test',id:D.id('evt_'),
       data:{merchant:s.merchant.id,at:new Date().toISOString()}});
-    const sig=crypto.createHmac('sha256',auth.TOKEN_SECRET).update(body).digest('hex');
+    // Unsigned test notification - webhook URL only, no secret exists.
     try{const r=await fetch(url,{method:'POST',signal:AbortSignal.timeout(10000),
-      headers:{'Content-Type':'application/json','x-signature':sig},body});
+      headers:{'Content-Type':'application/json'},body});
       return res.json({ok:r.ok,status:r.status});}
     catch{return res.status(502).json({error:'your webhook URL did not respond'});}
   }
