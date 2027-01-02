@@ -41,6 +41,9 @@ module.exports=async(req,res)=>{
     const recent=[
       ...entries.map(e=>({kind:e.type,reference:e.reference,merchantId:e.merchantId,
         merchant:name(e.merchantId),gross:e.gross,fee:e.fee||0,net:e.net,
+        customerPaid:e.customerPaid??null,providerFee:e.providerFee??null,
+        providerCredit:e.providerCredit??e.gross,
+        commissionPct:e.commissionPct??null,gateway:e.gateway||null,
         phone:e.phone||null,network:e.network||null,status:'succeeded',at:e.at})),
       ...payouts.map(p=>({kind:'payout',reference:p.id,merchantId:p.merchantId,
         merchant:p.business||name(p.merchantId),gross:p.amount??p.net,fee:p.fee||0,
@@ -208,15 +211,19 @@ module.exports=async(req,res)=>{
         const st=isDutch?(r.data.status==='completed'?'succeeded':r.data.status)
           :r.data.status;
         const ref=isDutch?a.reference:(r.data.reference||a.reference);
-        const amt=isDutch?Number(r.data.payment_details?.expected_credit??r.data.you_receive??((r.data.amount??a.amount)-(r.data.fee||0)))
+        const bd=isDutch?dutch.breakdown(r.data,a):null;
+        const amt=isDutch?bd.providerCredit
           :(r.data.merchant_amount??r.data.amount)/100;
         if(st==='succeeded'){
           const credit=ledger.creditDeposit({reference:ref,amount:amt,
             merchantId:a.merchantId||ownerOf(ref),phone:a.phone,network:a.network,
-            gateway:a.gateway,commissionPct:a.commissionPct});
+            gateway:a.gateway,commissionPct:a.commissionPct,
+            customerPaid:bd?.customerPaid??null,providerFee:bd?.providerFee??null,
+            providerCredit:bd?.providerCredit??amt,
+            requestedAmount:bd?.requestedAmount??a.amount});
           ops.markAttempt({intentId:a.intentId},'succeeded');
           if(credit&&!credit.error)
-            await sms.sendPaymentSms({reference:ref,amount:amt,
+            await sms.sendPaymentSms({reference:ref,amount:bd?.customerPaid??amt,
               phone:a.phone,network:a.network,
               business:(a.merchantId||ownerOf(ref))
                 ?M.byId(a.merchantId||ownerOf(ref))?.businessName:undefined});

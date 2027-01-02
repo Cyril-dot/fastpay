@@ -57,11 +57,14 @@ module.exports=async(req,res)=>{
       const r=await dutch.getCollection(event.data.id).catch(()=>null);
       if(!r||!r.ok||r.data.status!=='completed')
         return res.status(502).json({error:'provider re-query did not confirm success'});
-      const amount=Number(r.data.payment_details?.expected_credit??r.data.you_receive??((r.data.amount??att.amount)-(r.data.fee||0)));
+      const bd=dutch.breakdown(r.data,att);
+      const amount=bd.providerCredit;
       const merchantId=D.ownerOf(att.reference)||att.merchantId||null;
       credit=ledger.creditDeposit({reference:att.reference,amount,merchantId,
         phone:att.phone,network:att.network,gateway:'dutchapi',
-        commissionPct:att.commissionPct});
+        commissionPct:att.commissionPct,customerPaid:bd.customerPaid,
+        providerFee:bd.providerFee,providerCredit:bd.providerCredit,
+        requestedAmount:bd.requestedAmount});
       try{require('../lib/db').persist().catch(()=>{});}catch{}
       ops.markAttempt({intentId:event.data.id},'succeeded');
       const inv=D.invoices.find(i=>i.ref===att.reference||
@@ -70,7 +73,8 @@ module.exports=async(req,res)=>{
       if(merchantId&&credit&&!credit.duplicate)
         D.notify(merchantId,'Payment received','GH₵ '+credit.net+' net · '+att.reference);
       if(credit&&!credit.error)
-        await sms.sendPaymentSms({reference:att.reference,amount,
+        await sms.sendPaymentSms({reference:att.reference,
+          amount:bd.customerPaid??amount,
           phone:att.phone,network:att.network,
           business:merchantId?M.byId(merchantId)?.businessName:undefined});}
     else if(type==='collection.failed'&&event.data?.id){

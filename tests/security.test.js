@@ -1048,3 +1048,87 @@ test('COMMISSION: admin 5% saves, reloads, merchant credit fee 5 net 95',async()
         dutchapi:{enabled:false,commissionPct:null}},
       selectedGateway:'onewallet'}});
 });
+
+test('DUTCH DEDUCTION: provider fee never deducted twice, 5% on credit only',async()=>{
+  const dutch=require('../lib/dutch');
+  // Ghana docs shape: fee added on top. amount 100, fee 10,
+  // send_amount 110, expected_credit 100.
+  let bd=dutch.breakdown({amount:100,fee:10,send_amount:110,
+    expected_credit:100},{amount:100});
+  assert.equal(bd.providerCredit,100);assert.equal(bd.providerFee,10);
+  assert.equal(bd.customerPaid,110);
+  // Create/confirm shape with no expected_credit: credit is the
+  // requested amount, NOT amount-fee (the ~20% double-deduction bug).
+  bd=dutch.breakdown({amount:100,fee:10},{amount:100});
+  assert.equal(bd.providerCredit,100);assert.equal(bd.customerPaid,110);
+  // Deducted-credit shape: expected_credit 90 wins as-is.
+  bd=dutch.breakdown({amount:100,fee:10,
+    payment_details:{expected_credit:90}},{amount:100});
+  assert.equal(bd.providerCredit,90);assert.equal(bd.customerPaid,100);
+  // Exact example: GH100, Dutch fee 10, credit 90, InstantPay 5%
+  // = 4.50, merchant net 85.50, total deducted 14.50 — never 20.
+  const c1=ledger.creditDeposit({reference:'DUTCH-DED-1',amount:90,
+    merchantId:'ded-merchant',gateway:'dutchapi',commissionPct:5,
+    customerPaid:100,providerFee:10,providerCredit:90,requestedAmount:100,
+    phone:'0241234602',network:'MTN'});
+  assert.equal(c1.fee,4.5);assert.equal(c1.net,85.5);
+  assert.equal(c1.providerFee,10);assert.equal(c1.customerPaid,100);
+  assert.equal(Math.round((100-c1.net)*100)/100,14.5);
+  // On-top example: credit 100, InstantPay 5% = 5, net 95.
+  const c2=ledger.creditDeposit({reference:'DUTCH-DED-2',amount:100,
+    merchantId:'ded-merchant',gateway:'dutchapi',commissionPct:5,
+    customerPaid:110,providerFee:10,providerCredit:100,requestedAmount:100,
+    phone:'0241234602',network:'MTN'});
+  assert.equal(c2.fee,5);assert.equal(c2.net,95);
+  // One Wallet unchanged: merchant_amount basis, no provider fee fields.
+  const c3=ledger.creditDeposit({reference:'OW-DED-1',amount:100,
+    merchantId:'ded-merchant',gateway:'onewallet',commissionPct:5,
+    phone:'0241234602',network:'MTN'});
+  assert.equal(c3.fee,5);assert.equal(c3.net,95);assert.equal(c3.providerFee,null);
+});
+
+test('DUTCH DEDUCTION E2E: Ghana quote/create/confirm, admin 5% net 95',async()=>{
+  const A={'x-admin-token':token};
+  secrets.set({dutchApiKey:'dapi_live_testkey123',dutchBusinessId:'biz-test',
+    dutchWebhookSecret:'whsec_dutch_test'});
+  await call('/api/settings',{method:'PUT',headers:A,body:{
+    selectedGateway:'dutchapi',
+    gateways:{dutchapi:{enabled:true,commissionPct:5},
+      onewallet:{enabled:true,commissionPct:5}}}});
+  const realFetch=global.fetch;
+  global.fetch=(url,o={})=>{const u=String(url);
+    if(!u.includes('production.dutchapi.co'))return realFetch(url,o);
+    const json=(status,data)=>Promise.resolve({ok:status<300,status,
+      json:async()=>data});
+    if(u.endsWith('/collections/quote'))
+      return json(200,{amount:100,currency:'GHS',fee:10,fee_percent:10,
+        send_amount:110,expected_credit:100,method:'mobile_money'});
+    if(u.endsWith('/v1/collections'))
+      return json(201,{id:'col_ded1',status:'processing',amount:100,
+        currency:'GHS',fee:10,method:'mobile_money',country:'GH'});
+    if(u.includes('/v1/collections/col_ded1'))
+      return json(200,{id:'col_ded1',status:'completed',amount:100,
+        currency:'GHS',fee:10,method:'mobile_money',country:'GH'});
+    return json(404,{error:'route_not_found',message:'no route'});};
+  try{
+    const r=await call('/api/payments',{method:'POST',
+      body:{amount:100,phone:'0241234603',network:'MTN',reference:'DUTCH-DED-E2E'}});
+    assert.equal(r.data.status,'prompt_sent');
+    assert.equal(r.data.customerPays,110);assert.equal(r.data.providerFee,10);
+    assert.equal(r.data.providerCredit,100);
+    assert.equal(r.data.fee,5);assert.equal(r.data.net,95);
+    const conf=await call('/api/payments?intentId=col_ded1&intentToken='+
+      encodeURIComponent(r.data.intentToken));
+    assert.equal(conf.data.status,'succeeded');
+    assert.equal(conf.data.credit.net,95); // not 85.50, not 80
+    const entry=ledger.entries().find(e=>e.reference==='DUTCH-DED-E2E');
+    assert.equal(entry.gross,100);assert.equal(entry.fee,5);
+    assert.equal(entry.net,95);assert.equal(entry.providerFee,10);
+    assert.equal(entry.customerPaid,110);assert.equal(entry.commissionPct,5);
+  }finally{global.fetch=realFetch;
+    await call('/api/settings',{method:'PUT',headers:A,body:{
+      selectedGateway:'onewallet',
+      gateways:{onewallet:{enabled:true,commissionPct:2},
+        dutchapi:{enabled:false,commissionPct:null}}}});
+    secrets._reset();}
+});

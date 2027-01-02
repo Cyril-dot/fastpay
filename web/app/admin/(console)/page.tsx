@@ -71,7 +71,11 @@ export default function AdminHome(){
      <small>{[t.merchant,t.network,t.status,
       t.at?new Date(t.at).toLocaleString():''].filter(Boolean).join(' · ')}</small></div>
      <div style={{textAlign:'right'}}><b>{t.net<0?'−':'+'}{money(Math.abs(t.net))}</b>
-     {t.kind==='deposit'&&<small>gross {money(t.gross)} · fee {money(t.fee)}</small>}</div>
+     {t.kind==='deposit'&&<small>paid {money(t.customerPaid??t.gross)}
+      {t.providerFee!=null?' · provider fee '+money(t.providerFee):''}
+      {' · credit '+money(t.providerCredit??t.gross)}
+      {' · InstantPay commission '+money(t.fee)}
+      {t.commissionPct!=null?' ('+t.commissionPct+'%)':''}</small>}</div>
     </div>))
    :<Empty text="No activity yet"/>}
   </Card>

@@ -213,7 +213,7 @@ export default function AdminSettings(){
      value={gwPct[id]??(gw.commissionPct==null?'':String(gw.commissionPct))}
      placeholder={'Platform default '+s.payinCommissionPct+'%'}
      onChange={e=>setGwPct({...gwPct,[id]:e.target.value})}/>
-     <small className="muted">Merchant override wins · blank = platform default</small></label>
+     <small className="muted">% of provider credit · merchant override wins · blank = platform default</small></label>
    </div>
    <div className="saveBar">
     <button className="btn ghost" disabled={busy==='gateway-'+id}

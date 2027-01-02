@@ -21,9 +21,10 @@ const provErr=(r,ref)=>{const pe=r.data&&r.data.error;
 const dutchStatus=d=>d?.code_required?'otp_required'
   :d?.status==='completed'?'succeeded'
   :['failed','cancelled','expired'].includes(d?.status)?d.status:'processing';
-// Wallet credit = expected_credit/you_receive, else amount minus Dutch fee.
-const dutchCredit=(d,attempt)=>Number(d?.payment_details?.expected_credit
-  ??d?.you_receive??((d?.amount??attempt?.amount)-(d?.fee||0)));
+// Wallet credit + provider fee breakdown (lib/dutch breakdown):
+// Ghana fee is added on top, so credit is expected_credit/you_receive
+// or the requested amount — never amount-fee (double deduction).
+const dutchBreak=(d,attempt)=>dutch.breakdown(d,attempt);
 const intentToken=id=>crypto.createHmac('sha256',auth.TOKEN_SECRET).update('intent:'+id).digest('base64url');
 const intentOk=(id,t)=>{try{return crypto.timingSafeEqual(Buffer.from(intentToken(id)),Buffer.from(String(t||'')));}catch{return false;}}; // Idempotency-Key/reference -> response (in-memory)
 // Credit a confirmed provider intent: merchant from link/invoice owner,
@@ -37,9 +38,14 @@ async function creditConfirmed(d,intentId,fallbackMerchantId){
   if(!reference||!Number.isFinite(amount)||amount<=0)return null;
   const attempt=ops.attempts.find(a=>a.intentId===intentId||a.reference===reference);
   const merchantId=D.ownerOf(reference)||attempt?.merchantId||fallbackMerchantId||null;
+  const bd=d._breakdown||{};
   const credit=ledger.creditDeposit({reference,amount,merchantId,
     phone:d.phone||attempt?.phone,network:d.network||attempt?.network,
-    gateway:attempt?.gateway,commissionPct:attempt?.commissionPct});
+    gateway:attempt?.gateway,commissionPct:attempt?.commissionPct,
+    customerPaid:bd.customerPaid??attempt?.customerPaid??null,
+    providerFee:bd.providerFee??attempt?.providerFee??null,
+    providerCredit:bd.providerCredit??amount,
+    requestedAmount:bd.requestedAmount??attempt?.amount??null});
   ops.markAttempt({intentId,reference},'succeeded');
   const inv=D.invoices.find(i=>i.ref===reference||reference.startsWith(i.ref+'-'));
   if(inv)inv.status='paid';
@@ -48,7 +54,7 @@ async function creditConfirmed(d,intentId,fallbackMerchantId){
   // SMS once per reference (dedupe inside lib/sms; failure never blocks credit).
   // Called even on duplicate credit so a failed first SMS can retry safely.
   if(credit&&!credit.error)
-    await sms.sendPaymentSms({reference,amount,phone:d.phone||attempt?.phone,
+    await sms.sendPaymentSms({reference,amount:bd.customerPaid??amount,phone:d.phone||attempt?.phone,
       network:d.network||attempt?.network,
       business:merchantId?M.byId(merchantId)?.businessName:undefined});
   try{require('../lib/db').persist().catch(()=>{});}catch{}
@@ -87,7 +93,9 @@ module.exports=async(req,res)=>{
       const st=dutchStatus(r.data);
       let credit=null;
       if(st==='succeeded')credit=await creditConfirmed(
-        {...r.data,reference:att.reference,_creditAmount:dutchCredit(r.data,att)},
+        {...r.data,reference:att.reference,
+          _creditAmount:dutchBreak(r.data,att).providerCredit,
+          _breakdown:dutchBreak(r.data,att)},
         b.intentId,keyRec?.merchantId);
       return res.json({status:st,intentId:b.intentId,reference:att.reference,
         next_action:st==='otp_required'?{type:'submit_otp'}:undefined,
@@ -109,7 +117,9 @@ module.exports=async(req,res)=>{
       if(!r.ok)return res.status(r.status).json(provErr(r,att.reference));
       const st=dutchStatus(r.data);let credit=null;
       if(st==='succeeded')credit=await creditConfirmed(
-        {...r.data,reference:att.reference,_creditAmount:dutchCredit(r.data,att)},
+        {...r.data,reference:att.reference,
+          _creditAmount:dutchBreak(r.data,att).providerCredit,
+          _breakdown:dutchBreak(r.data,att)},
         intentId,keyRec?.merchantId);
       else if(['failed','cancelled','expired'].includes(st))
         ops.markAttempt({intentId},st);
@@ -170,12 +180,14 @@ module.exports=async(req,res)=>{
     return res.status(422).json({status:'provider_error',error:{
       code:'network_not_supported',
       message:'Telecel is not supported for this payment — use MTN or AirtelTigo. No prompt sent.'}});
+  let quoteBreak=null;
   if(selected==='dutchapi'){ // live quote first (docs), exact error, no prompt
     let q;try{q=await dutch.quote({amount});}
     catch(e){return res.status(503).json({status:'provider_unreachable',
       error:{code:'provider_unreachable',
       message:'Could not reach the payment provider — no prompt sent. Try again.'}});}
-    if(!q.ok)return res.status(q.status).json(provErr(q,payRef));}
+    if(!q.ok)return res.status(q.status).json(provErr(q,payRef));
+    quoteBreak=dutchBreak(q.data,{amount});}
   let r;
   try{r=selected==='dutchapi'
     ?await dutch.createCollection({amount,phone,network,reference:payRef,
@@ -196,6 +208,15 @@ module.exports=async(req,res)=>{
       return res.status(502).json({status:'provider_error',error:{
         code:'unexpected_provider_status',
         message:'Payment provider returned an unexpected status ('+(d.status||'none')+') — no prompt sent. Try again.'}});
+    const bd=dutchBreak({...d,fee:d.fee??quoteBreak?.providerFee,
+      payment_details:{...(d.payment_details||{}),
+        expected_credit:d.payment_details?.expected_credit
+          ??d.expected_credit??quoteBreak?.providerCredit,
+        send_amount:d.payment_details?.send_amount??d.send_amount
+          ??quoteBreak?.customerPaid}},{amount});
+    // InstantPay commission once, on the amount Dutch actually
+    // credits — not on customerPaid, not on amount+provider fee.
+    const dFee=Math.round(bd.providerCredit*commissionPct)/100;
     const out={status:st==='otp_required'?'otp_required'
         :st==='succeeded'?'succeeded':'prompt_sent',
       message:st==='otp_required'?'Enter the code sent to your phone.'
@@ -203,15 +224,20 @@ module.exports=async(req,res)=>{
       intentId:d.id,intentToken:intentToken(d.id),reference:payRef,
       linkReference:linkOwner?ref:undefined,
       nextAction:st==='otp_required'?{type:'submit_otp'}:undefined,
-      amount,fee,net:Math.round((amount-fee)*100)/100,
-      customerPays:Number(d.payment_details?.send_amount??amount),
-      providerFee:d.fee??undefined,commissionDeducted:'immediately on credit'};
+      amount,fee:dFee,commissionPct,
+      net:Math.round((bd.providerCredit-dFee)*100)/100,
+      customerPays:bd.customerPaid,providerFee:bd.providerFee,
+      providerCredit:bd.providerCredit,
+      commissionDeducted:'immediately on credit'};
     if(merchantId)D.paymentOwners.set(payRef,merchantId);
-    ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,fee,commissionPct,
+    ops.recordAttempt({intentId:d.id,reference:payRef,merchantId,amount,
+      fee:dFee,commissionPct,providerFee:bd.providerFee,
+      providerCredit:bd.providerCredit,customerPaid:bd.customerPaid,
       phone,network,gateway:'dutchapi',
       status:st==='otp_required'?'otp_required':'pending'});
     if(st==='succeeded')await creditConfirmed(
-      {...d,reference:payRef,_creditAmount:dutchCredit(d,{amount})},d.id,merchantId);
+      {...d,reference:payRef,_creditAmount:bd.providerCredit,
+        _breakdown:bd},d.id,merchantId);
     idem.set(idemKey,out);return res.json(out);}
   // Branch on next_action exactly (docs Step 3): only await_prompt means a
   // prompt was sent. embedded/modal/redirect complete on checkout — claiming
